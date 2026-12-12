@@ -127,6 +127,9 @@ export async function apply(
           mainModule: 'worker.js',
           metadata: buildMetadata(desired, d1Id),
         });
+        // The Workers API upload does not reliably enable the workers.dev
+        // route for API-deployed scripts. Enable it explicitly after upload.
+        await api.enableWorkersDev(action.workerName);
         break;
       }
       case 'set-secret': {
