@@ -1,12 +1,52 @@
 # migrations/
 
-D1 SQL migrations for StaticLayer.
+D1 SQL migrations for StaticLayer (001–011).
 
-- `001_initial.sql` — `comments` + `used_challenges` tables.
-- `002_admin_queue.sql` — indexes + admin query support on `comments`.
-- `003_reactions.sql` — anonymous `reactions` table (PoW-protected).
+| Migration | Purpose |
+| --- | --- |
+| `001_initial.sql` | `comments` and `used_challenges` tables and article index |
+| `002_admin_queue.sql` | Moderation queue index |
+| `003_reactions.sql` | Anonymous reactions |
+| `004_moderation.sql` | Settings and allow/block lists |
+| `005_blocked_terms.sql` | Blocked terms |
+| `006_polls.sql` | Polls and poll votes |
+| `007_nested.sql` | Nested comment replies and parent index |
+| `008_owner_replies.sql` | Owner-reply flag and parent index |
+| `009_pinned.sql` | Pinned-comment flag |
+| `010_flags.sql` | Anonymous comment flags |
+| `011_votes.sql` | Anonymous comment votes |
 
-Apply locally: `wrangler d1 migrations apply staticlayer --local`
-(see `docs/cloudflare-assumptions.md` §7 for the verified workflow).
-`SCHEMA_VERSION` in `packages/runtime/src/version.ts` must equal the number of
-migrations.
+## Fresh installer deployments
+
+The Web Installer creates the D1 database and deploys the Worker. It does not
+have a D1 SQL execution/migrations API step. Before any database-backed API
+route is served, the Worker runs the idempotent schema bootstrap in
+`packages/runtime/src/schema.ts`. That bootstrap mirrors the schema in these
+11 migration files. The health endpoint reports `SCHEMA_VERSION = 11`.
+
+Do not run the raw `ALTER TABLE` migration files against a database that has
+already been bootstrapped by the Worker: Wrangler's `d1_migrations` ledger is
+not populated by runtime bootstrap, and the additive migrations would then be
+attempted a second time. For an independently managed D1 database where you
+choose Wrangler migrations instead, apply all migrations exactly once, in
+numeric order, before serving traffic:
+
+```sh
+npx wrangler d1 migrations apply <database-name> --remote
+```
+
+For local development, use the local database configured by the relevant
+Wrangler file:
+
+```sh
+npx wrangler d1 migrations apply <database-name> --local
+```
+
+Keep the schema bootstrap and SQL migrations in sync. Any new migration must
+update all three of:
+1. the numbered SQL migration file;
+2. `packages/runtime/src/schema.ts`;
+3. `SCHEMA_VERSION` in `packages/runtime/src/version.ts`.
+
+The schema-bootstrap integration test verifies that a completely empty D1
+database receives all required tables, additive columns, and indexes.

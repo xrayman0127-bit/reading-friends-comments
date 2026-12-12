@@ -35,18 +35,8 @@
     }
   ],
 
-  // Edge-local rate limiting (see docs/cloudflare-assumptions.md §5).
-  // namespace_id is an account-unique integer; see the Rate Limiting docs.
-  "ratelimits": [
-    {
-      "name": "RATE_LIMITER",
-      "namespace_id": "REPLACE_WITH_RATELIMIT_NAMESPACE_ID",
-      "simple": {
-        "limit": 60,
-        "period": 60
-      }
-    }
-  ],
+  // RATE_LIMITER is optional. The runtime keeps PoW + D1 anti-replay active
+  // when no account-specific rate-limit namespace is configured.
 
   // Exactly three secrets, strictly separated roles (see SECURITY_REVIEW.md §6).
   "secrets": {
