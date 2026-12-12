@@ -28,7 +28,7 @@ const DEFAULT_VARS = {
   MAX_REQUEST_BYTES: 65536,
   // Comma-separated list of origins allowed to call the API cross-origin.
   // Empty = same-origin only (fail-closed). Example: "https://mysite.example".
-  ALLOWED_ORIGINS: '',
+  ALLOWED_ORIGINS: 'https://xrayman0127-bit.github.io',
 };
 
 function log(message: string): void {
