@@ -110,53 +110,35 @@ At the end you should see:
 
 ---
 
-## 6. Apply the database migrations (D1)
+## 6. Database schema (automatic — do not run migrations)
 
-The CLI creates the D1 database, but the **tables** must be created with the
-migrations.
+The CLI creates the D1 database and deploys the Worker. The Worker then
+creates its complete schema automatically on the first database-backed API
+request, using the idempotent bootstrap in
+`packages/runtime/src/schema.ts`. This includes all schema changes represented
+by migrations 001–011.
 
-1. Find the ID of the database just created:
+**Do not run** `wrangler d1 migrations apply` against this database after the
+Worker has bootstrapped it. The runtime bootstrap does not populate Wrangler's
+`d1_migrations` ledger, and migrations 007–009 contain `ALTER TABLE ... ADD
+COLUMN` statements. Applying them afterward would attempt to add columns that
+already exist and fail.
 
-   ```sh
-   npx wrangler d1 list
-   ```
+No manual database migration step is required for a fresh CLI deployment.
 
-2. Copy the ID of the database named `staticlayer` and put it in **`wrangler.jsonc`**
-   under `d1_databases[0].database_id` (replacing `REPLACE_WITH_D1_DATABASE_ID`).
+## 7. Public Worker URL
 
-3. Apply the migrations **to the remote database**:
+The CLI enables the Worker on its `workers.dev` subdomain automatically
+after upload. You do not need to create a DNS record or a Workers Route just
+to connect the GitHub Pages site.
 
-   ```sh
-   npx wrangler d1 migrations apply staticlayer --remote -c wrangler.jsonc
-   ```
+After deployment, open **Workers & Pages → staticlayer → Settings → Domains
+& Routes** in Cloudflare and copy the assigned `workers.dev` URL. Use that
+URL as the widget's API endpoint in section 8.
 
-   (alternatively run the files one by one: `npx wrangler d1 execute staticlayer
-   --remote --file migrations/001_initial.sql`, and the same for
-   `002_admin_queue.sql`).
-
----
-
-## 7. Connect the Worker to your domain (route)
-
-The Worker is deployed but has no public address yet. Pick an option:
-
-**Option A — Workers Routes (recommended, no DNS changes):**
-1. Dashboard → **Workers & Pages** → `staticlayer` → **Settings → Domains & Routes**.
-2. **Add route**, e.g. `yourdomain.com/*` → Worker `staticlayer`.
-3. Your static site can stay on any host; comments are served from the route.
-
-**Option B — Custom domain (great for a site on Cloudflare Pages):**
-1. Same panel → **Add → Custom Domain** → `comments.yourdomain.com`.
-
-**Option C — Quick workers.dev test (not recommended for production):**
-1. In `wrangler.jsonc` set `"workers_dev": true` and redeploy with
-   `npx wrangler deploy -c wrangler.jsonc` (note: this overwrites the CLI's
-   deploy; for secrets use the steps below or `staticlayer repair`).
-
-> Note: the CLI deploys the Worker via API without routes; the dashboard panel
-> is the right place to manage them.
-
----
+If you later want a custom domain, you can optionally add a Workers Route or
+Custom Domain from the same panel. This is not required for the current
+GitHub Pages setup.
 
 ## 8. Add the widget to your static page
 
