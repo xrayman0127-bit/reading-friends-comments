@@ -60,6 +60,11 @@ function makeDom(html: string, comments: MockComment[]) {
     if (url.startsWith('https://comments.example.com/api/comments/challenge')) {
       return { ok: true, status: 200, json: async () => CHALLENGE } as Response;
     }
+    if (url === 'https://comments.example.com/api/comments' && init?.method === 'POST') {
+      const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+      posted.push({ url, body });
+      return { ok: true, status: 200, json: async () => ({ comment: { status: 'pending' } }) } as Response;
+    }
     if (url === 'https://comments.example.com/api/comments/vote' && init?.method === 'POST') {
       const body = JSON.parse(String(init.body)) as Record<string, unknown>;
       posted.push({ url, body });
@@ -249,5 +254,52 @@ describe('widget comments v2 — like and report', () => {
     expect(posted[0].body.commentId).toBe('c1');
     expect(flagBtn.textContent).toBe('Thanks — report sent');
     expect(flagBtn.classList.contains('done')).toBe(true);
+  });
+});
+
+
+describe('widget comments — anonymous Arabic composer', () => {
+  it('hides the nickname field, labels anonymous comments as قارئ, and submits an empty nickname', async () => {
+    const comments: MockComment[] = [
+      { id: 'c1', nickname: '', body: 'مرحبًا', created_at: 100, parent_id: null, is_owner: 0, pinned: false, votes: 0, voted: false },
+    ];
+    const { dom, posted } = makeDom(
+      `<div id="host" data-staticlayer data-lang="ar" data-endpoint="https://comments.example.com" data-article-path="/blog/x" data-time-gate-ms="0"></div>`,
+      comments,
+    );
+    await flushAsync();
+    const host = dom.window.document.getElementById('host')!;
+    expect(host.querySelector('.sl-nick-input')).toBeNull();
+    expect(host.querySelector('.sl-nick')?.textContent).toBe('قارئ');
+    expect(host.querySelector('.sl-body-input')?.getAttribute('placeholder')).toBe('اكتب تعليقًا…');
+    const form = host.querySelector('form.sl-form')!;
+    (host.querySelector('.sl-body-input') as HTMLTextAreaElement).value = 'تعليق تجريبي';
+    form.dispatchEvent(new dom.window.Event('submit', { bubbles: true, cancelable: true }));
+    await flushAsync();
+    expect(posted).toHaveLength(1);
+    expect(posted[0].body.nickname).toBe('');
+    expect(posted[0].body.body).toBe('تعليق تجريبي');
+  });
+
+  it('submits replies without requesting a nickname', async () => {
+    const comments: MockComment[] = [
+      { id: 'parent-1', nickname: 'قارئ', body: 'تعليق أصلي', created_at: 100, parent_id: null, is_owner: 0, pinned: false, votes: 0, voted: false },
+    ];
+    const { dom, posted } = makeDom(
+      `<div id="host" data-staticlayer data-lang="ar" data-endpoint="https://comments.example.com" data-article-path="/blog/x" data-time-gate-ms="0"></div>`,
+      comments,
+    );
+    await flushAsync();
+    const host = dom.window.document.getElementById('host')!;
+    (host.querySelector('.sl-reply-btn') as HTMLButtonElement).click();
+    const form = host.querySelector('form.sl-reply-form')!;
+    expect(form.querySelector('.sl-nick-input')).toBeNull();
+    (form.querySelector('.sl-body-input') as HTMLTextAreaElement).value = 'هذا رد';
+    form.dispatchEvent(new dom.window.Event('submit', { bubbles: true, cancelable: true }));
+    await flushAsync();
+    expect(posted).toHaveLength(1);
+    expect(posted[0].body.nickname).toBe('');
+    expect(posted[0].body.parentId).toBe('parent-1');
+    expect(posted[0].body.body).toBe('هذا رد');
   });
 });
