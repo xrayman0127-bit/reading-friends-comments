@@ -17,19 +17,23 @@
     "CHALLENGE_TTL_SECONDS": 300,
     "SESSION_TTL_SECONDS": 7200,
     "MAX_REQUEST_BYTES": 65536,
-    // Comma-separated allowed origins for cross-origin API calls (CORS).
-    // Empty = same-origin only (fail-closed).
-    "ALLOWED_ORIGINS": "https://abla25.github.io"
+    // GitHub Pages origin for the Reading Friends blog.
+    "ALLOWED_ORIGINS": "https://xrayman0127-bit.github.io"
   },
 
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "staticlayer-comments",
-      "database_id": "c573167c-03d1-4720-94b5-4cc7657ae837",
+      // Create a new D1 database in your own Cloudflare account and set its ID.
+      // Never reuse an ID from the upstream StaticLayer repository.
+      "database_id": "REPLACE_WITH_D1_DATABASE_ID",
       "migrations_dir": "migrations"
     }
   ],
+
+  // RATE_LIMITER is optional; do not add a namespace ID unless one was
+  // explicitly provisioned in this Cloudflare account.
 
   // Exactly three secrets (SECURITY_REVIEW.md §6), set via `wrangler secret put`.
   "secrets": {
