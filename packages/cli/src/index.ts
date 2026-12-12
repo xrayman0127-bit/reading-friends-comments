@@ -84,7 +84,6 @@ async function cmdInit(): Promise<void> {
       crons: ['0 3 * * *'],
       vars: { ...DEFAULT_VARS },
       d1: { binding: 'DB', databaseName },
-      ratelimit: { binding: 'RATE_LIMITER', namespaceId: '1001', simple: { limit: 60, period: 60 } },
       secrets: useSecrets ? [...DEFAULT_SECRETS] : [],
       workerEntry: 'packages/runtime/src/index.ts',
     };
