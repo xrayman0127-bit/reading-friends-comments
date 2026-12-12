@@ -24,7 +24,7 @@
  *
  * Optional look & feel (all can also be passed via window.StaticLayer.mount
  * opts: lang, theme, accent, accent2, radius, maxWidth, texts):
- *   data-lang="auto|en|it"        UI language (default auto-detect)
+ *   data-lang="auto|en|it|ar"        UI language (default auto-detect)
  *   data-theme="auto|light|dark"  force a theme (default: follow OS)
  *   data-accent="#ff8a2a"         accent color (and data-accent-2 for the end)
  *   data-radius="18"              corner radius in px
@@ -87,7 +87,7 @@
   }
 
   /* ------------------------ localization ------------------------------ */
-  // UI copy is localizable via `data-lang="en|it|auto"` (default: auto-detect
+  // UI copy is localizable via `data-lang="en|it|ar|auto"` (default: auto-detect
   // from navigator.language, fallback EN) and overridable per-key via
   // `data-text='{"post":"Pubblica","empty":"…"}'` or opts.texts.
   // countOne/countMany accept a `{n}` placeholder.
@@ -211,7 +211,30 @@
       showMoreReplies: 'Mostra altre risposte ({n})',
       parentRemoved: 'Commento padre rimosso',
       author: 'Autore'
-    }
+    },
+    ar: Object.assign({}, {
+      title:'التعليقات', bodyPlaceholder:'اكتب تعليقًا…', post:'نشر التعليق',
+      hint:'نص عادي · الرموز التعبيرية مرحّب بها · حماية من الرسائل المزعجة',
+      empty:'لا توجد تعليقات بعد — كن أول من يعلّق. 💬', anonymous:'قارئ',
+      emptyComment:'لا يمكن أن يكون التعليق فارغًا.', solving:'جارٍ التحقق من حماية النشر…',
+      pending:'تم إرسال التعليق — بانتظار المراجعة.', posted:'تم نشر التعليق.',
+      reactAria:'تفاعل باستخدام ', reactionRecorded:'✓ تم تسجيل التفاعل', slowDown:'تمهّل — تفاعلات كثيرة جدًا.',
+      challengeUsed:'انتهت صلاحية التحدي — حاول مجددًا.', countOne:'تعليق واحد', countMany:'{n} تعليقات',
+      voted:'✓ صوّتّ', closed:'هذا التصويت مغلق', pollMissing:'التصويت غير موجود',
+      alreadyVoted:'لقد صوّتّ في هذا الاستطلاع بالفعل', pollLoadError:'تعذّر تحميل التصويت',
+      pollVoteCountOne:'صوت واحد', pollVoteCountMany:'{n} أصوات', pollLeader:'متقدم بفارق {n} أصوات',
+      pollVoteBtn:'تصويت ({n})', pollMultiHint:'اختر خيارًا واحدًا أو أكثر',
+      pollChangeVotes:'تغيير تصويتك', pollVotesChanged:'تم تحديث تصويتك — يمكنك التصويت مجددًا',
+      viewResults:'عرض النتائج', backToVote:'التصويت', resultsPreview:'النتائج المباشرة',
+      startTitle:'ابدأ الحوار', pinned:'مثبّت', flag:'إبلاغ', flagBusy:'جارٍ إرسال البلاغ…',
+      flagDone:'شكرًا — تم إرسال البلاغ', flagErr:'تعذّر إرسال البلاغ',
+      sortNewest:'الأحدث', sortOldest:'الأقدم', sortBest:'الأفضل', timeNow:'الآن',
+      timeMinAgo:'قبل {n} د', timeHourAgo:'قبل {n} س', timeDayAgo:'قبل {n} يوم',
+      timeWeekAgo:'قبل {n} أسبوع', timeMonthAgo:'قبل {n} شهر', timeYearAgo:'قبل {n} سنة',
+      readMore:'اقرأ المزيد', showLess:'عرض أقل', like:'إعجاب', liked:'أعجبك',
+      reply:'رد', cancelReply:'إلغاء', replyPlaceholder:'اكتب ردًا…',
+      showMoreReplies:'عرض ردود أكثر ({n})', parentRemoved:'تم حذف التعليق الأصلي', author:'الكاتب'
+    })
   };
 
   /* ------------------------------ styles ------------------------------ */
@@ -414,9 +437,9 @@
 
     // -------- localization: lang auto-detect + per-key overrides ---------
     var lang = ((opts && opts.lang) || root.getAttribute('data-lang') || 'auto');
-    if (lang !== 'en' && lang !== 'it') {
-      lang = (typeof navigator !== 'undefined' && navigator.language &&
-        navigator.language.toLowerCase().indexOf('it') === 0) ? 'it' : 'en';
+    if (lang !== 'en' && lang !== 'it' && lang !== 'ar') {
+      var browserLanguage = typeof navigator !== 'undefined' && navigator.language ? navigator.language.toLowerCase() : '';
+      lang = browserLanguage.indexOf('ar') === 0 ? 'ar' : (browserLanguage.indexOf('it') === 0 ? 'it' : 'en');
     }
     var dict = I18N[lang] || I18N.en;
     var customTexts = null;
@@ -507,7 +530,7 @@
       }
     }
 
-    var heading = null, count = null, list = null, nickInput = null, bodyInput = null;
+    var heading = null, count = null, list = null, bodyInput = null;
     var submitBtn = null, status = null, form = null;
     var reactBar = null, reactStatus = null;
     var reactBtns = {}, reactBusy = false;
@@ -563,11 +586,6 @@
       heading.appendChild(sortSelect);
       list = el('ul', 'sl-list');
 
-      nickInput = el('input');
-      nickInput.type = 'text';
-      nickInput.maxLength = 50;
-      nickInput.placeholder = t('nickPlaceholder');
-      nickInput.className = 'sl-nick-input';
       bodyInput = el('textarea');
       bodyInput.maxLength = 3000;
       bodyInput.rows = 3;
@@ -581,7 +599,7 @@
       var row = el('div', 'sl-form-row');
       row.append(hint, submitBtn);
       var hpInput = makeHoneypot('website');
-      form.append(nickInput, bodyInput, hpInput, row);
+      form.append(bodyInput, hpInput, row);
 
       // "Start the conversation" card: unifies the empty message with the form.
       var startCard = el('div', 'sl-start sl-start-empty');
@@ -819,11 +837,6 @@
       var existing = main.querySelector('.sl-reply-form');
       if (existing) { existing.remove(); btn.textContent = t('reply'); return; }
       var form = el('form', 'sl-form sl-reply-form');
-      var nickInput = el('input');
-      nickInput.type = 'text';
-      nickInput.maxLength = 50;
-      nickInput.placeholder = t('nickPlaceholder');
-      nickInput.className = 'sl-nick-input';
       var bodyInput = el('textarea');
       bodyInput.maxLength = 3000;
       bodyInput.rows = 2;
@@ -837,14 +850,14 @@
       cancel.addEventListener('click', function () { form.remove(); btn.textContent = t('reply'); });
       row.append(cancel, submit);
       var hpInput = makeHoneypot('website');
-      form.append(nickInput, bodyInput, hpInput, row);
+      form.append(bodyInput, hpInput, row);
       var statusEl = el('p', 'sl-status');
       form.appendChild(statusEl);
       var busy = false;
       form.addEventListener('submit', function (event) {
         event.preventDefault();
         if (busy) return;
-        var nickname = nickInput.value.trim();
+        var nickname = '';
         var body = bodyInput.value.trim();
         if (!body) { statusEl.textContent = t('emptyComment'); return; }
         busy = true;
@@ -1010,7 +1023,7 @@
 
     function submitComment(event) {
       event.preventDefault();
-      var nickname = nickInput.value.trim();
+      var nickname = '';
       var body = bodyInput.value.trim();
       if (!body) { setStatus(t('emptyComment'), 'err'); return; }
       submitBtn.disabled = true;
