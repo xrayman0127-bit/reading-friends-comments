@@ -44,6 +44,8 @@ describe('Desired State Engine', () => {
     ]);
     expect(api.createCalls).toBe(1);
     expect(api.deployCalls).toBe(1);
+    expect(api.enableWorkersDevCalls).toBe(1); // API deployment must publish workers.dev
+    expect(api.workersDevEnabled.has('staticlayer')).toBe(true);
     expect(api.secretCalls).toBe(1); // ONE bulk call for all 3 secrets
 
     // Second run: everything already in sync.
@@ -51,6 +53,7 @@ describe('Desired State Engine', () => {
     expect(second.actions).toHaveLength(0);
     expect(api.createCalls).toBe(1); // no duplicate D1
     expect(api.deployCalls).toBe(1); // no duplicate worker
+    expect(api.enableWorkersDevCalls).toBe(1); // no redundant route activation
     expect(api.secretCalls).toBe(1);
     expect(api.databases.filter((d) => d.name === 'staticlayer')).toHaveLength(1);
     expect(api.workers.has('staticlayer')).toBe(true);
@@ -69,6 +72,7 @@ describe('Desired State Engine', () => {
 
     await runEngine(api, freshDesired(), { force: true }); // repair
     expect(api.databases.some((d) => d.name === 'staticlayer')).toBe(true);
+    expect(api.enableWorkersDevCalls).toBe(1);
   });
 
   it('2b) repair recreates a missing worker', async () => {
@@ -78,6 +82,7 @@ describe('Desired State Engine', () => {
 
     await runEngine(api, freshDesired(), { force: true });
     expect(api.workers.has('staticlayer')).toBe(true);
+    expect(api.enableWorkersDevCalls).toBe(1);
   });
 
   it('3) verify catches an API that returns success for create-d1 but persists nothing', async () => {
