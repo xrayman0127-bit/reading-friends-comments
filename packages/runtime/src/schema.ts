@@ -88,7 +88,7 @@ const SCHEMA_STATEMENTS: string[] = [
   ) WITHOUT ROWID`,
   `CREATE INDEX IF NOT EXISTS idx_poll_votes_poll ON poll_votes (poll_id, option)`,
   // 007_nested.sql / 008_owner_replies.sql / 009_pinned.sql
-  `CREATE INDEX IF NOT EXISTS idx_comments_parent ON comments (parent_id, created_at)`,
+  // Their additive columns and parent index are applied after this batch.
   // 010_flags.sql
   `CREATE TABLE IF NOT EXISTS comment_flags (
     id TEXT PRIMARY KEY,
