@@ -311,7 +311,15 @@ async function handle(request, env) {
   if (request.method === "OPTIONS") return new Response(null, { status: 204 });
   if (path === "/admin") return Response.redirect(new URL("/admin.html", request.url), 302);
   if ((path === "/admin.html" || path === "/admin.js") && env.ASSETS) return env.ASSETS.fetch(request);
-  if (path === "/api/health" && request.method === "GET") return json({ name: "reading-friends-comments", status: "ok", version: "1.0.0" });
+  if (path === "/api/health" && request.method === "GET") {
+    try {
+      const database = await env.DB.prepare("SELECT 1 AS ok").first();
+      if (database?.ok !== 1) throw new Error("D1 health check failed");
+      return json({ name: "reading-friends-comments", status: "ok", database: "ok", version: "1.0.0" });
+    } catch {
+      return json({ name: "reading-friends-comments", status: "degraded", database: "unavailable", version: "1.0.0" }, 503);
+    }
+  }
   if (path === "/api/challenge" && request.method === "GET") return issueChallenge(request, env);
   if (path === "/api/comments" && request.method === "GET") return listComments(request, env);
   if (path === "/api/comments" && request.method === "POST") return submitComment(request, env);
