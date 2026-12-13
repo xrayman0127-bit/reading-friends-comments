@@ -1,6 +1,11 @@
 name: Deploy Reading Friends Comments API
 
 on:
+  push:
+    branches:
+      - feature/reading-friends-comments-v1
+    paths:
+      - "apps/reading-friends-api/deploy.ready"
   workflow_dispatch:
 
 permissions:
