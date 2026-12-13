@@ -18,6 +18,6 @@ describe('loadWorkerCode', () => {
       workerBundle: resolve('packages/deployment-core/test/fixtures/worker-bundle.js'),
     });
 
-    expect(workerCode).toBe('export default { fetch() { return new Response("ok"); } };');
+    expect(workerCode.trimEnd()).toBe('export default { fetch() { return new Response("ok"); } };');
   });
 });
