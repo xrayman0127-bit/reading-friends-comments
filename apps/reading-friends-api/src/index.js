@@ -92,7 +92,7 @@ async function readJson(request, limit = 8192) {
   const length = Number(request.headers.get("content-length") || 0);
   if (length > limit) return null;
   const text = await request.text();
-  if (text.length > limit) return null;
+  if (encoder.encode(text).byteLength > limit) return null;
   try {
     const value = JSON.parse(text);
     return value && typeof value === "object" && !Array.isArray(value) ? value : null;
