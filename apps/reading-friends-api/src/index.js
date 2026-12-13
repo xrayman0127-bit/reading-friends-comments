@@ -168,20 +168,38 @@ async function listComments(request, env) {
   if (!validArticlePath(article)) return json({ error: "مسار المقال غير صالح." }, 400);
   const limit = Math.max(1, Math.min(30, Number(url.searchParams.get("limit")) || Number(env.MAX_PAGE_SIZE) || 20));
   const cursor = url.searchParams.get("before");
-  let rows;
-  if (cursor && /^\d{1,16}$/.test(cursor)) {
-    rows = await env.DB.prepare(
-      "SELECT id, nickname, body, created_at FROM comments WHERE article_path = ? AND status = 'approved' AND created_at < ? ORDER BY created_at DESC, id DESC LIMIT ?",
-    ).bind(article, Number(cursor), limit + 1).all();
-  } else {
-    rows = await env.DB.prepare(
+  let cursorTime = null;
+  let cursorId = null;
+  if (cursor) {
+    try {
+      const decoded = atob(cursor.replace(/-/g, "+").replace(/_/g, "/"));
+      const split = decoded.indexOf(":");
+      const timeText = decoded.slice(0, split);
+      const idText = decoded.slice(split + 1);
+      if (split < 1 || !/^\\d{1,16}$/.test(timeText) || !/^[a-f0-9]{32}$/.test(idText)) {
+        return json({ error: "مؤشر الصفحة غير صالح." }, 400);
+      }
+      cursorTime = Number(timeText);
+      cursorId = idText;
+    } catch {
+      return json({ error: "مؤشر الصفحة غير صالح." }, 400);
+    }
+  }
+  const rows = cursorTime !== null
+    ? await env.DB.prepare(
+      "SELECT id, nickname, body, created_at FROM comments WHERE article_path = ? AND status = 'approved' AND (created_at < ? OR (created_at = ? AND id < ?)) ORDER BY created_at DESC, id DESC LIMIT ?",
+    ).bind(article, cursorTime, cursorTime, cursorId, limit + 1).all()
+    : await env.DB.prepare(
       "SELECT id, nickname, body, created_at FROM comments WHERE article_path = ? AND status = 'approved' ORDER BY created_at DESC, id DESC LIMIT ?",
     ).bind(article, limit + 1).all();
-  }
   const items = rows.results.slice(0, limit);
+  const last = items[items.length - 1];
+  const nextCursor = rows.results.length > limit && last
+    ? btoa(String(last.created_at) + ":" + last.id).replace(/=/g, "").replace(/\\+/g, "-").replace(/\\//g, "_")
+    : null;
   return json({
     comments: items,
-    nextCursor: rows.results.length > limit ? String(items[items.length - 1].created_at) : null,
+    nextCursor,
   }, 200, { "cache-control": "public, max-age=30, s-maxage=60" });
 }
 
@@ -217,6 +235,7 @@ async function adminLogin(request, env) {
   const data = await readJson(request, 2048);
   const password = typeof data?.password === "string" ? data.password : "";
   if (!env.ADMIN_PASSWORD || !env.SESSION_SECRET) return json({ error: "إعدادات الإدارة غير مكتملة." }, 503);
+  if (loginAttempts.size > 5000) { for (const [entry, state] of loginAttempts) if (state.until <= now) loginAttempts.delete(entry); }
   const ip = request.headers.get("CF-Connecting-IP") || "unknown";
   const key = toHex(await sha256(ip));
   const now = Date.now();
