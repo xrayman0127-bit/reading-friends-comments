@@ -1,0 +1,64 @@
+name: Deploy StaticLayer to Cloudflare
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: staticlayer-cloudflare-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build StaticLayer
+        run: npm run build
+
+      - name: Create deployment config
+        env:
+          CLOUDFLARE_ACCOUNT_ID: "12c13bd5183735daf8241e36a6b1ba0c"
+        run: |
+          node --input-type=module <<'NODE'
+          import { writeFileSync } from 'node:fs';
+          const config = {
+            accountId: process.env.CLOUDFLARE_ACCOUNT_ID,
+            workerName: 'staticlayer-comments',
+            compatibilityDate: '2026-08-26',
+            crons: ['0 3 * * *'],
+            vars: {
+              POW_DIFFICULTY: 16,
+              CHALLENGE_TTL_SECONDS: 300,
+              SESSION_TTL_SECONDS: 7200,
+              MAX_REQUEST_BYTES: 65536,
+              ALLOWED_ORIGINS: 'https://xrayman0127-bit.github.io'
+            },
+            d1: { binding: 'DB', databaseName: 'staticlayer-comments' },
+            secrets: ['ADMIN_SECRET', 'SESSION_SECRET', 'POW_SECRET'],
+            workerEntry: 'packages/runtime/src/index.ts'
+          };
+          writeFileSync('staticlayer.config.json', JSON.stringify(config, null, 2) + '\n', { mode: 0o600 });
+          NODE
+
+      - name: Deploy Worker, D1, and secrets
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          STATICLAYER_ADMIN_SECRET: ${{ secrets.STATICLAYER_ADMIN_SECRET }}
+          STATICLAYER_SESSION_SECRET: ${{ secrets.STATICLAYER_SESSION_SECRET }}
+          STATICLAYER_POW_SECRET: ${{ secrets.STATICLAYER_POW_SECRET }}
+        run: node packages/cli/dist/cli.js init
