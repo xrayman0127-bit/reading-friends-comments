@@ -19,7 +19,7 @@ function json(data, status = 200, headers = {}) {
 
 function corsHeaders(request, env) {
   const origin = request.headers.get("Origin");
-  if (!origin || origin !== env.ALLOWED_ORIGIN) return {};
+  if (!origin || origin === new URL(request.url).origin || origin !== env.ALLOWED_ORIGIN) return {};
   return {
     "access-control-allow-origin": origin,
     "access-control-allow-methods": "GET, POST, PATCH, DELETE, OPTIONS",
@@ -298,6 +298,8 @@ async function handle(request, env) {
   const url = new URL(request.url);
   const path = url.pathname;
   if (request.method === "OPTIONS") return new Response(null, { status: 204 });
+  if (path === "/admin") return Response.redirect(new URL("/admin.html", request.url), 302);
+  if ((path === "/admin.html" || path === "/admin.js") && env.ASSETS) return env.ASSETS.fetch(request);
   if (path === "/api/health" && request.method === "GET") return json({ name: "reading-friends-comments", status: "ok", version: "1.0.0" });
   if (path === "/api/challenge" && request.method === "GET") return issueChallenge(request, env);
   if (path === "/api/comments" && request.method === "GET") return listComments(request, env);
@@ -317,7 +319,8 @@ async function handle(request, env) {
 export default {
   async fetch(request, env) {
     const cors = corsHeaders(request, env);
-    if (request.headers.has("Origin") && !cors["access-control-allow-origin"]) {
+    const requestOrigin = request.headers.get("Origin");
+    if (requestOrigin && requestOrigin !== new URL(request.url).origin && !cors["access-control-allow-origin"]) {
       return json({ error: "مصدر الطلب غير مسموح." }, 403);
     }
     try {
