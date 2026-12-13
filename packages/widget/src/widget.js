@@ -101,6 +101,8 @@
       empty: 'No comments yet — be the first. 💬',
       anonymous: 'Anonymous',
       emptyComment: 'Comment cannot be empty.',
+      loadingComments: 'Loading comments…',
+      commentsLoadError: 'Could not load comments. You can still write a comment.',
       solving: 'Solving proof-of-work…',
       pending: 'Comment submitted — awaiting moderation.',
       posted: 'Comment posted.',
@@ -161,6 +163,8 @@
       empty: 'Nessun commento ancora — sii il primo. 💬',
       anonymous: 'Anonimo',
       emptyComment: 'Il commento non può essere vuoto.',
+      loadingComments: 'Caricamento commenti…',
+      commentsLoadError: 'Impossibile caricare i commenti. Puoi comunque scrivere un commento.',
       solving: 'Risoluzione proof-of-work…',
       pending: 'Commento inviato — in attesa di moderazione.',
       posted: 'Commento pubblicato.',
@@ -216,6 +220,7 @@
       title:'التعليقات', bodyPlaceholder:'اكتب تعليقًا…', post:'نشر التعليق',
       hint:'نص عادي · الرموز التعبيرية مرحّب بها · حماية من الرسائل المزعجة',
       empty:'لا توجد تعليقات بعد — كن أول من يعلّق. 💬', anonymous:'قارئ',
+      loadingComments:'جارٍ تحميل التعليقات…', commentsLoadError:'تعذّر تحميل التعليقات. يمكنك كتابة تعليق رغم ذلك.',
       emptyComment:'لا يمكن أن يكون التعليق فارغًا.', solving:'جارٍ التحقق من حماية النشر…',
       pending:'تم إرسال التعليق — بانتظار المراجعة.', posted:'تم نشر التعليق.',
       reactAria:'تفاعل باستخدام ', reactionRecorded:'✓ تم تسجيل التفاعل', slowDown:'تمهّل — تفاعلات كثيرة جدًا.',
@@ -911,15 +916,14 @@
     }
 
     function loadComments() {
-      if (!loadedOnce) {
-        loadedOnce = true;
-        // First load: show a skeleton instead of the start card until we know.
-        list.classList.remove('sl-hidden');
-        startCard.classList.add('sl-hidden');
-        var frag = document.createDocumentFragment();
-        for (var i = 0; i < 3; i += 1) frag.appendChild(skeletonItem());
-        list.appendChild(frag);
-      }
+      // Keep the composer available while comments load; a failed request
+      // must never leave the only writing form hidden.
+      list.classList.add('sl-hidden');
+      list.replaceChildren();
+      startCard.classList.remove('sl-hidden');
+      startCard.classList.add('sl-start-empty');
+      setStatus(t('loadingComments'), 'busy');
+
       var suffix = commentVoterToken ? '&voterToken=' + encodeURIComponent(commentVoterToken) : '';
       return fetch(
         endpoint + '/api/comments?article_path=' + encodeURIComponent(articlePath) +
@@ -931,20 +935,18 @@
           count.textContent = countLabel(comments.length);
           list.replaceChildren();
           if (comments.length === 0) {
-            // Empty thread: hide the list, show the "start the conversation" card.
             list.classList.add('sl-hidden');
             startCard.classList.remove('sl-hidden');
             startCard.classList.add('sl-start-empty');
+            setStatus('');
             if (sortSelect) sortSelect.style.display = 'none';
             return;
           }
           list.classList.remove('sl-hidden');
           startCard.classList.remove('sl-hidden');
           startCard.classList.remove('sl-start-empty');
+          setStatus('');
           if (sortSelect) sortSelect.style.display = comments.length > 1 ? '' : 'none';
-          // Pinned roots always stay on top; the rest follow the chosen order
-          // (newest/oldest by time, best by comment votes). Replies keep their
-          // natural tree order.
           var roots = buildTree(comments);
           var pinnedRoots = roots.filter(function (r) { return r.pinned; });
           var restRoots = roots.filter(function (r) { return !r.pinned; });
@@ -956,9 +958,19 @@
             return (a.created_at - b.created_at) * dir;
           });
           pinnedRoots.concat(restRoots).forEach(function (r) { list.appendChild(renderComment(r, 0)); });
+        })
+        .catch(function (err) {
+          list.replaceChildren();
+          list.classList.add('sl-hidden');
+          startCard.classList.remove('sl-hidden');
+          startCard.classList.add('sl-start-empty');
+          if (sortSelect) sortSelect.style.display = 'none';
+          setStatus(t('commentsLoadError'), 'err');
+          if (typeof console !== 'undefined' && console.warn) {
+            console.warn('[StaticLayer] comments request failed:', err);
+          }
         });
     }
-
     // Cross-origin safety: a CLASSIC Worker cannot be created from a different
     // origin (`new Worker('https://other/pow-worker.js')` is blocked by the
     // browser even with CORS headers). Fix: fetch the script with CORS and
