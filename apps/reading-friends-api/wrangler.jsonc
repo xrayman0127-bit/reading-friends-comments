@@ -1,0 +1,20 @@
+{
+  "$schema": "https://unpkg.com/wrangler@4/config-schema.json",
+  "name": "reading-friends-comments",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-13",
+  "workers_dev": true,
+  "vars": {
+    "ALLOWED_ORIGIN": "https://xrayman0127-bit.github.io",
+    "POW_DIFFICULTY": "14",
+    "MAX_PAGE_SIZE": "20"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "reading-friends-comments",
+      "database_id": "SET_BY_DEPLOY_WORKFLOW",
+      "migrations_dir": "migrations"
+    }
+  ]
+}
