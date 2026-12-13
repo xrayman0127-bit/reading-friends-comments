@@ -175,16 +175,13 @@
     showLogin();
   });
 
-  loadQueue().then(() => {
-    if (!appPanel.hidden) return;
-    // A valid session is identified by a successful moderation-list response.
-  });
-  // The initial request is deliberately made before exposing the login form:
-  // an existing valid session opens the moderation queue without another login.
+  // Reuse an existing signed session when present; otherwise show the login form.
   api("/api/admin/comments?status=pending")
     .then((data) => {
       csrfToken = data.csrf || "";
-      showApp();
+      loginPanel.hidden = true;
+      appPanel.hidden = false;
+      loadQueue();
     })
     .catch(() => showLogin());
 })();
