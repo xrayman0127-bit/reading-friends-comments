@@ -1,0 +1,30 @@
+name: Reading Friends Comments API CI
+
+on:
+  push:
+    branches:
+      - feature/reading-friends-comments-v1
+    paths:
+      - "apps/reading-friends-api/**"
+      - ".github/workflows/reading-friends-api-ci.yml"
+  pull_request:
+    paths:
+      - "apps/reading-friends-api/**"
+      - ".github/workflows/reading-friends-api-ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check Worker syntax
+        run: node --check apps/reading-friends-api/src/index.js
+      - name: Run API tests
+        run: node --test apps/reading-friends-api/test/*.test.js
