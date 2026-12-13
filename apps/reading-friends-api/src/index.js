@@ -8,6 +8,7 @@ const JSON_HEADERS = {
 
 const encoder = new TextEncoder();
 const loginAttempts = new Map();
+const challengeAttempts = new Map();
 const SESSION_COOKIE = "__Host-rf_admin";
 
 function json(data, status = 200, headers = {}) {
@@ -104,9 +105,19 @@ async function issueChallenge(request, env) {
   const url = new URL(request.url);
   const article = url.searchParams.get("path") || "";
   if (!validArticlePath(article)) return json({ error: "مسار المقال غير صالح." }, 400);
+  const now = Date.now();
+  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+  const clientKey = toHex(await sha256(ip));
+  if (challengeAttempts.size > 5000) {
+    for (const [entry, state] of challengeAttempts) if (state.until <= now) challengeAttempts.delete(entry);
+  }
+  const attempts = challengeAttempts.get(clientKey) || { count: 0, until: now + 60000 };
+  if (attempts.until <= now) { attempts.count = 0; attempts.until = now + 60000; }
+  if (attempts.count >= 30) return json({ error: "طلبات تحقق كثيرة. انتظر دقيقة ثم حاول مجددًا." }, 429);
+  attempts.count += 1;
+  challengeAttempts.set(clientKey, attempts);
   const id = randomHex(16);
   const nonce = randomHex(24);
-  const now = Date.now();
   await env.DB.prepare(
     "INSERT INTO comment_challenges (id, nonce, article_path, created_at, expires_at) VALUES (?, ?, ?, ?, ?)",
   ).bind(id, nonce, article, now, now + 180000).run();
