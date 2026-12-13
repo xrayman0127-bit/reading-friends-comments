@@ -7,6 +7,7 @@ function makeEnv() {
   const DB = {
     prepare(sql) {
       const statement = {
+        first: async () => ({ ok: 1 }),
         bind(...values) {
           statements.push({ sql, values });
           return {
