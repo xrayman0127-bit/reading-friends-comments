@@ -85,7 +85,7 @@ jobs:
       - name: Apply D1 schema
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: wrangler d1 migrations apply reading-friends-comments --remote --config source/cloudflare/reading-friends-comments/wrangler.jsonc
+        run: wrangler d1 migrations apply reading-friends-comments --remote --yes --config source/cloudflare/reading-friends-comments/wrangler.jsonc
 
       - name: Deploy isolated Worker
         env:
