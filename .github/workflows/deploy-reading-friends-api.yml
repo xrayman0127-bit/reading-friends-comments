@@ -1,0 +1,95 @@
+name: Deploy Reading Friends Comments API
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: reading-friends-comments-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CLOUDFLARE_ACCOUNT_ID: "12c13bd5183735daf8241e36a6b1ba0c"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/reading-friends-comments-v1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Validate deployment secrets
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ADMIN_PASSWORD: ${{ secrets.READING_FRIENDS_ADMIN_PASSWORD }}
+          SESSION_SECRET: ${{ secrets.READING_FRIENDS_SESSION_SECRET }}
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "Missing CLOUDFLARE_API_TOKEN"; exit 1; }
+          test "${#ADMIN_PASSWORD}" -ge 24 || { echo "Add READING_FRIENDS_ADMIN_PASSWORD (at least 24 characters) in repository Actions secrets."; exit 1; }
+          test "${#SESSION_SECRET}" -ge 32 || { echo "Add READING_FRIENDS_SESSION_SECRET (at least 32 characters) in repository Actions secrets."; exit 1; }
+
+      - name: Install Wrangler
+        run: npm ci
+
+      - name: Create or find the dedicated D1 database
+        id: d1
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          node --input-type=module <<'NODE'
+          import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
+          const account = process.env.CLOUDFLARE_ACCOUNT_ID;
+          const headers = {
+            authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}`,
+            'content-type': 'application/json'
+          };
+          const base = `https://api.cloudflare.com/client/v4/accounts/${account}/d1/database`;
+          const listed = await fetch(base + '?per_page=100', { headers });
+          const listBody = await listed.json();
+          if (!listed.ok || listBody.success !== true) throw new Error('Unable to list D1 databases: ' + JSON.stringify(listBody.errors));
+          let database = (listBody.result || []).find((item) => item.name === 'reading-friends-comments');
+          if (!database) {
+            const created = await fetch(base, {
+              method: 'POST',
+              headers,
+              body: JSON.stringify({ name: 'reading-friends-comments' })
+            });
+            const createBody = await created.json();
+            if (!created.ok || createBody.success !== true) throw new Error('Unable to create D1 database: ' + JSON.stringify(createBody.errors));
+            database = createBody.result;
+          }
+          if (!database?.uuid) throw new Error('Cloudflare did not return the D1 database UUID.');
+          const configPath = 'apps/reading-friends-api/wrangler.jsonc';
+          const config = readFileSync(configPath, 'utf8').replace('SET_BY_DEPLOY_WORKFLOW', database.uuid);
+          if (config.includes('SET_BY_DEPLOY_WORKFLOW')) throw new Error('D1 database ID replacement failed.');
+          writeFileSync(configPath, config);
+          appendFileSync(process.env.GITHUB_OUTPUT, `database_id=${database.uuid}\n`);
+          console.log('Dedicated D1 database is ready.');
+          NODE
+
+      - name: Apply D1 schema
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: npx wrangler d1 migrations apply reading-friends-comments --remote --config apps/reading-friends-api/wrangler.jsonc
+
+      - name: Deploy isolated Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: npx wrangler deploy --config apps/reading-friends-api/wrangler.jsonc
+
+      - name: Set private Worker secrets
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ADMIN_PASSWORD: ${{ secrets.READING_FRIENDS_ADMIN_PASSWORD }}
+          SESSION_SECRET: ${{ secrets.READING_FRIENDS_SESSION_SECRET }}
+        run: |
+          printf '%s' "$ADMIN_PASSWORD" | npx wrangler secret put ADMIN_PASSWORD --config apps/reading-friends-api/wrangler.jsonc
+          printf '%s' "$SESSION_SECRET" | npx wrangler secret put SESSION_SECRET --config apps/reading-friends-api/wrangler.jsonc
