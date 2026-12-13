@@ -98,8 +98,10 @@ jobs:
           ADMIN_PASSWORD: ${{ secrets.READING_FRIENDS_ADMIN_PASSWORD }}
           SESSION_SECRET: ${{ secrets.READING_FRIENDS_SESSION_SECRET }}
         run: |
-          printf '%s' "$ADMIN_PASSWORD" | wrangler secret put ADMIN_PASSWORD --config source/cloudflare/reading-friends-comments/wrangler.jsonc
-          printf '%s' "$SESSION_SECRET" | wrangler secret put SESSION_SECRET --config source/cloudflare/reading-friends-comments/wrangler.jsonc
+          printf '%s' "$ADMIN_PASSWORD" | wrangler secret put ADMIN_PASSWORD --name reading-friends-comments --config source/cloudflare/reading-friends-comments/wrangler.jsonc
+          printf '%s' "$SESSION_SECRET" | wrangler secret put SESSION_SECRET --name reading-friends-comments --config source/cloudflare/reading-friends-comments/wrangler.jsonc
+          echo "Configured Worker secret names (values are never displayed):"
+          wrangler secret list --name reading-friends-comments --config source/cloudflare/reading-friends-comments/wrangler.jsonc
 
       - name: Verify Worker and D1 health
         run: |
