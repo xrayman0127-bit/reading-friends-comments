@@ -93,3 +93,16 @@ jobs:
         run: |
           printf '%s' "$ADMIN_PASSWORD" | npx wrangler secret put ADMIN_PASSWORD --config apps/reading-friends-api/wrangler.jsonc
           printf '%s' "$SESSION_SECRET" | npx wrangler secret put SESSION_SECRET --config apps/reading-friends-api/wrangler.jsonc
+
+      - name: Verify Worker and D1 health
+        run: |
+          for attempt in $(seq 1 12); do
+            if curl --fail --silent --show-error https://reading-friends-comments.xrayman0127-12c.workers.dev/api/health -o /tmp/rf-health.json; then
+              cat /tmp/rf-health.json
+              node -e "const h=require('/tmp/rf-health.json'); if(h.status!=='ok'||h.database!=='ok') process.exit(1)"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "Worker health check did not become ready."
+          exit 1
