@@ -11,7 +11,7 @@ function makeEnv() {
           statements.push({ sql, values });
           return {
             run: async () => ({ meta: { changes: 1 } }),
-            first: async () => null,
+            first: async () => ({ ok: 1 }),
             all: async () => ({ results: [] }),
           };
         },
@@ -33,6 +33,7 @@ test("health endpoint returns service identity without touching D1", async () =>
   assert.deepEqual(await response.json(), {
     name: "reading-friends-comments",
     status: "ok",
+    database: "ok",
     version: "1.0.0",
   });
   assert.equal(statements.length, 0);
