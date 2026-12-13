@@ -27,7 +27,7 @@ function makeEnv() {
   };
 }
 
-test("health endpoint returns service identity without touching D1", async () => {
+test("health endpoint verifies service identity and D1 availability", async () => {
   const { env, statements } = makeEnv();
   const response = await worker.fetch(new Request("https://api.example/api/health"), env);
   assert.equal(response.status, 200);
