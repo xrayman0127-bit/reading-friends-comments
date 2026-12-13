@@ -36,3 +36,6 @@ coverage/
 # installer-worker generated files (embedded assets + pre-bundled runtime)
 apps/installer-worker/src/static-assets.ts
 apps/installer-worker/src/runtime-bundle.ts
+
+# Local deployment config (contains account-specific settings; never commit)
+staticlayer.config.json
