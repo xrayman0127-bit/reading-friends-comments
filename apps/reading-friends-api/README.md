@@ -17,6 +17,10 @@ The Worker is isolated under `apps/reading-friends-api/`; it has its own name, D
 - `GET /api/challenge?path=/posts/example/` — short-lived proof-of-work challenge.
 - `POST /api/comments` — submit a plain-text comment; new comments enter moderation as `pending`.
 
+## Admin panel
+
+Open the same-origin moderation panel at `/admin.html` on the deployed Worker. It supports password login, pending/approved/rejected filters, approve, reject, and permanent delete. The password and session-signing key are supplied as deployment secrets and are never embedded in the panel.
+
 ## Admin API
 
 - `POST /api/admin/login` — password login; issues an HttpOnly, Secure, SameSite=Strict session cookie and a CSRF token.
