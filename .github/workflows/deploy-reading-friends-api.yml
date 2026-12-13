@@ -113,3 +113,117 @@ jobs:
           done
           echo "Worker health check did not become ready."
           exit 1
+
+      - name: Run end-to-end comments and moderation smoke test
+        env:
+          API_URL: https://reading-friends-comments.xrayman0127-12c.workers.dev
+          ADMIN_PASSWORD: ${{ secrets.READING_FRIENDS_ADMIN_PASSWORD }}
+        run: |
+          node --input-type=module <<'NODE'
+          import { webcrypto } from 'node:crypto';
+          globalThis.crypto ??= webcrypto;
+          const encoder = new TextEncoder();
+          const api = process.env.API_URL;
+          const password = process.env.ADMIN_PASSWORD;
+          const fail = (message) => { throw new Error(message); };
+          const parse = async (response, label) => {
+            let data = {};
+            try { data = await response.json(); } catch {}
+            if (!response.ok) fail(label + ' failed with HTTP ' + response.status + ': ' + (data.error || 'unknown error'));
+            return data;
+          };
+          const digestHex = (bytes) => Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, '0')).join('');
+          const hasLeadingZeroBits = (bytes, bits) => {
+            const full = Math.floor(bits / 8);
+            const rest = bits % 8;
+            for (let i = 0; i < full; i++) if (bytes[i] !== 0) return false;
+            return rest === 0 || (bytes[full] >> (8 - rest)) === 0;
+          };
+          let cookie = '';
+          let csrf = '';
+          let commentId = '';
+          const articlePath = '/__reading_friends_deploy_check__/' + Date.now() + '/';
+          try {
+            const loginResponse = await fetch(api + '/api/admin/login', {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ password })
+            });
+            const login = await parse(loginResponse, 'Admin login');
+            csrf = login.csrf;
+            cookie = (loginResponse.headers.get('set-cookie') || '').split(';')[0];
+            if (!cookie || !csrf) fail('Admin login did not issue a valid session.');
+
+            const challenge = await parse(await fetch(api + '/api/challenge?path=' + encodeURIComponent(articlePath)), 'Challenge');
+            let proof = null;
+            for (let counter = 0; counter < 2000000; counter++) {
+              const bytes = await crypto.subtle.digest('SHA-256', encoder.encode(challenge.nonce + ':' + counter));
+              if (hasLeadingZeroBits(new Uint8Array(bytes), challenge.difficulty)) {
+                proof = { counter: String(counter), proof: digestHex(bytes) };
+                break;
+              }
+            }
+            if (!proof) fail('Proof-of-work did not complete.');
+
+            const submitted = await parse(await fetch(api + '/api/comments', {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({
+                articlePath,
+                nickname: 'قارئ تجريبي',
+                body: 'اختبار آلي مؤقت لنظام التعليقات.',
+                website: '',
+                challengeId: challenge.id,
+                counter: proof.counter,
+                proof: proof.proof
+              })
+            }), 'Comment submission');
+            if (!submitted.ok) fail('Comment submission was not accepted.');
+
+            const queue = await parse(await fetch(api + '/api/admin/comments?status=pending', {
+              headers: { cookie }
+            }), 'Moderation queue');
+            const item = (queue.comments || []).find((comment) => comment.article_path === articlePath);
+            if (!item) fail('The submitted comment did not enter the moderation queue.');
+            commentId = item.id;
+            csrf = queue.csrf || csrf;
+
+            await parse(await fetch(api + '/api/admin/comments/' + commentId, {
+              method: 'PATCH',
+              headers: { cookie, 'x-csrf-token': csrf, 'content-type': 'application/json' },
+              body: JSON.stringify({ status: 'approved' })
+            }), 'Comment approval');
+
+            const publicList = await parse(await fetch(api + '/api/comments?path=' + encodeURIComponent(articlePath)), 'Public comments');
+            if (!(publicList.comments || []).some((comment) => comment.id === commentId)) {
+              fail('Approved comment was not visible through the public API.');
+            }
+
+            await parse(await fetch(api + '/api/admin/comments/' + commentId, {
+              method: 'DELETE',
+              headers: { cookie, 'x-csrf-token': csrf }
+            }), 'Smoke-test comment cleanup');
+            commentId = '';
+
+            await parse(await fetch(api + '/api/admin/logout', {
+              method: 'POST',
+              headers: { cookie, 'x-csrf-token': csrf }
+            }), 'Admin logout');
+            cookie = '';
+            console.log('End-to-end API, D1, proof-of-work, moderation, CSRF and cleanup: PASS');
+          } catch (error) {
+            if (commentId && cookie && csrf) {
+              await fetch(api + '/api/admin/comments/' + commentId, {
+                method: 'DELETE',
+                headers: { cookie, 'x-csrf-token': csrf }
+              }).catch(() => {});
+            }
+            if (cookie && csrf) {
+              await fetch(api + '/api/admin/logout', {
+                method: 'POST',
+                headers: { cookie, 'x-csrf-token': csrf }
+              }).catch(() => {});
+            }
+            throw error;
+          }
+          NODE
