@@ -26,7 +26,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: xrayman0127-bit/xrayman0127-bit.github.io
-          ref: feature/reader-suggestions
+          ref: main
           path: source
 
       - uses: actions/setup-node@v4
@@ -207,12 +207,47 @@ jobs:
             }), 'Smoke-test comment cleanup');
             commentId = '';
 
+            const suggestionResponse = await fetch(api + '/api/suggestions', {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({
+                title: 'اختبار اقتراحات القراء',
+                category: 'events',
+                details: 'اختبار آلي مؤقت لدورة مراجعة الاقتراحات.',
+                nickname: 'اختبار آلي',
+                website: ''
+              })
+            });
+            const suggestion = await parse(suggestionResponse, 'Suggestion submission');
+            if (!suggestion.ok) fail('Suggestion submission was not accepted.');
+            const suggestionQueue = await parse(await fetch(api + '/api/admin/suggestions?status=pending', {
+              headers: { cookie }
+            }), 'Suggestion moderation queue');
+            const suggestionItem = (suggestionQueue.suggestions || []).find((item) => item.title === 'اختبار اقتراحات القراء');
+            if (!suggestionItem) fail('The submitted suggestion did not enter the moderation queue.');
+            csrf = suggestionQueue.csrf || csrf;
+            await parse(await fetch(api + '/api/admin/suggestions/' + suggestionItem.id, {
+              method: 'PATCH',
+              headers: { cookie, 'x-csrf-token': csrf, 'content-type': 'application/json' },
+              body: JSON.stringify({ status: 'implemented' })
+            }), 'Suggestion status update');
+            const implemented = await parse(await fetch(api + '/api/admin/suggestions?status=implemented', {
+              headers: { cookie }
+            }), 'Implemented suggestions queue');
+            if (!(implemented.suggestions || []).some((item) => item.id === suggestionItem.id)) {
+              fail('Updated suggestion status was not persisted.');
+            }
+            await parse(await fetch(api + '/api/admin/suggestions/' + suggestionItem.id, {
+              method: 'DELETE',
+              headers: { cookie, 'x-csrf-token': csrf }
+            }), 'Suggestion smoke-test cleanup');
+
             await parse(await fetch(api + '/api/admin/logout', {
               method: 'POST',
               headers: { cookie, 'x-csrf-token': csrf }
             }), 'Admin logout');
             cookie = '';
-            console.log('End-to-end API, D1, proof-of-work, moderation, CSRF and cleanup: PASS');
+            console.log('End-to-end comments + suggestions, D1, proof-of-work, moderation, CSRF and cleanup: PASS');
           } catch (error) {
             if (commentId && cookie && csrf) {
               await fetch(api + '/api/admin/comments/' + commentId, {
