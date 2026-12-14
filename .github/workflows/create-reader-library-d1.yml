@@ -1,0 +1,107 @@
+name: Create Reader Library D1 database
+
+on:
+  push:
+    branches:
+      - feature/reading-friends-comments-v1
+    paths:
+      - "create-reader-library-d1.ready"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: reading-friends-library-d1
+  cancel-in-progress: false
+
+jobs:
+  create-database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CLOUDFLARE_ACCOUNT_ID: "12c13bd5183735daf8241e36a6b1ba0c"
+    steps:
+      - name: Check out Reader Library schema
+        uses: actions/checkout@v4
+        with:
+          repository: xrayman0127-bit/xrayman0127-bit.github.io
+          ref: feature/reader-library-v1
+          path: source
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Validate Cloudflare token
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "Missing CLOUDFLARE_API_TOKEN"; exit 1; }
+
+      - name: Install Wrangler
+        run: npm install --global wrangler@4.126.0
+
+      - name: Create or find the dedicated D1 databases
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          node --input-type=module <<'NODE'
+          import { readFileSync, writeFileSync } from 'node:fs';
+          const account = process.env.CLOUDFLARE_ACCOUNT_ID;
+          const headers = {
+            authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}`,
+            'content-type': 'application/json'
+          };
+          const base = `https://api.cloudflare.com/client/v4/accounts/${account}/d1/database`;
+          const response = await fetch(base + '?per_page=100', { headers });
+          const body = await response.json();
+          if (!response.ok || body.success !== true) {
+            throw new Error('Unable to list D1 databases: ' + JSON.stringify(body.errors));
+          }
+          const databases = body.result || [];
+          async function getOrCreate(name) {
+            let database = databases.find((item) => item.name === name);
+            if (!database) {
+              const created = await fetch(base, {
+                method: 'POST',
+                headers,
+                body: JSON.stringify({ name })
+              });
+              const result = await created.json();
+              if (!created.ok || result.success !== true) {
+                throw new Error('Unable to create ' + name + ': ' + JSON.stringify(result.errors));
+              }
+              database = result.result;
+            }
+            if (!database?.uuid) throw new Error('Missing D1 database UUID for ' + name);
+            return database.uuid;
+          }
+          const commentsId = await getOrCreate('reading-friends-comments');
+          const libraryId = await getOrCreate('reading-friends-library');
+          const configPath = 'source/cloudflare/reading-friends-comments/wrangler.jsonc';
+          let config = readFileSync(configPath, 'utf8');
+          for (const [name, id] of [
+            ['reading-friends-comments', commentsId],
+            ['reading-friends-library', libraryId]
+          ]) {
+            const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const pattern = new RegExp('("database_name"\\s*:\\s*"' + escaped + '"\\s*,\\s*"database_id"\\s*:\\s*")SET_BY_DEPLOY_WORKFLOW(")');
+            if (!pattern.test(config)) throw new Error('Missing D1 placeholder for ' + name);
+            config = config.replace(pattern, '$1' + id + '$2');
+          }
+          writeFileSync(configPath, config);
+          console.log('Both dedicated D1 database bindings are ready.');
+          NODE
+
+      - name: Apply Reader Library schema
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          wrangler d1 migrations apply reading-friends-library --remote --config source/cloudflare/reading-friends-comments/wrangler.jsonc
+
+      - name: Verify Reader Library tables
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          wrangler d1 execute reading-friends-library --remote --config source/cloudflare/reading-friends-comments/wrangler.jsonc --command "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('reader_submissions', 'reader_submission_rate_limits') ORDER BY name"
