@@ -104,6 +104,12 @@ jobs:
           wrangler d1 migrations apply reading-friends-comments --remote --config source/cloudflare/reading-friends-comments/wrangler.jsonc
           wrangler d1 migrations apply reading-friends-library --remote --config source/cloudflare/reading-friends-comments/wrangler.jsonc
 
+      - name: Verify Reader Library public query against D1
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          wrangler d1 execute reading-friends-library --remote --config source/cloudflare/reading-friends-comments/wrangler.jsonc --command "SELECT slug, book_title, book_author, submission_type, rating, recommendation, spoiler, substr(content, 1, 240) AS excerpt, nickname, published_at FROM reader_submissions WHERE status = 'approved' AND (book_title LIKE '%check%' OR book_author LIKE '%check%') ORDER BY published_at DESC, id DESC LIMIT 24"
+
       - name: Deploy isolated Worker
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
