@@ -95,8 +95,6 @@ jobs:
           }
           if (config.includes('SET_BY_DEPLOY_WORKFLOW')) throw new Error('At least one D1 database ID remains unresolved.');
           writeFileSync(configPath, config);
-          appendFileSync(process.env.GITHUB_OUTPUT, 'comments_database_id=' + ids['reading-friends-comments'] + '\\n');
-          appendFileSync(process.env.GITHUB_OUTPUT, 'library_database_id=' + ids['reading-friends-library'] + '\\n');
           console.log('Both dedicated D1 database bindings are ready.');
           NODE
       - name: Apply comments and Reader Library D1 schemas
