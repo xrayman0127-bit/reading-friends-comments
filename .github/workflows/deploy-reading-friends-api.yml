@@ -26,7 +26,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: xrayman0127-bit/xrayman0127-bit.github.io
-          ref: main
+          ref: feature/reader-library-v1
           path: source
 
       - uses: actions/setup-node@v4
@@ -46,7 +46,7 @@ jobs:
       - name: Install Wrangler
         run: npm install --global wrangler@4.126.0
 
-      - name: Create or find the dedicated D1 database
+      - name: Create or find the dedicated D1 databases
         id: d1
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -61,31 +61,50 @@ jobs:
           const base = `https://api.cloudflare.com/client/v4/accounts/${account}/d1/database`;
           const listed = await fetch(base + '?per_page=100', { headers });
           const listBody = await listed.json();
-          if (!listed.ok || listBody.success !== true) throw new Error('Unable to list D1 databases: ' + JSON.stringify(listBody.errors));
-          let database = (listBody.result || []).find((item) => item.name === 'reading-friends-comments');
-          if (!database) {
-            const created = await fetch(base, {
-              method: 'POST',
-              headers,
-              body: JSON.stringify({ name: 'reading-friends-comments' })
-            });
-            const createBody = await created.json();
-            if (!created.ok || createBody.success !== true) throw new Error('Unable to create D1 database: ' + JSON.stringify(createBody.errors));
-            database = createBody.result;
+          if (!listed.ok || listBody.success !== true) {
+            throw new Error('Unable to list D1 databases: ' + JSON.stringify(listBody.errors));
           }
-          if (!database?.uuid) throw new Error('Cloudflare did not return the D1 database UUID.');
+          const databases = listBody.result || [];
+          async function getOrCreate(name) {
+            let database = databases.find((item) => item.name === name);
+            if (!database) {
+              const created = await fetch(base, {
+                method: 'POST',
+                headers,
+                body: JSON.stringify({ name })
+              });
+              const createBody = await created.json();
+              if (!created.ok || createBody.success !== true) {
+                throw new Error('Unable to create ' + name + ': ' + JSON.stringify(createBody.errors));
+              }
+              database = createBody.result;
+            }
+            if (!database?.uuid) throw new Error('Cloudflare did not return the D1 database UUID for ' + name);
+            return database.uuid;
+          }
+          const ids = {
+            'reading-friends-comments': await getOrCreate('reading-friends-comments'),
+            'reading-friends-library': await getOrCreate('reading-friends-library')
+          };
           const configPath = 'source/cloudflare/reading-friends-comments/wrangler.jsonc';
-          const config = readFileSync(configPath, 'utf8').replace('SET_BY_DEPLOY_WORKFLOW', database.uuid);
-          if (config.includes('SET_BY_DEPLOY_WORKFLOW')) throw new Error('D1 database ID replacement failed.');
+          let config = readFileSync(configPath, 'utf8');
+          for (const [name, id] of Object.entries(ids)) {
+            const pattern = new RegExp('("database_name": "' + name + '"\\s*,\\s*"database_id": ")SET_BY_DEPLOY_WORKFLOW(")');
+            if (!pattern.test(config)) throw new Error('Missing D1 database ID placeholder for ' + name);
+            config = config.replace(pattern, '$1' + id + '$2');
+          }
+          if (config.includes('SET_BY_DEPLOY_WORKFLOW')) throw new Error('At least one D1 database ID remains unresolved.');
           writeFileSync(configPath, config);
-          appendFileSync(process.env.GITHUB_OUTPUT, `database_id=${database.uuid}\n`);
-          console.log('Dedicated D1 database is ready.');
+          appendFileSync(process.env.GITHUB_OUTPUT, 'comments_database_id=' + ids['reading-friends-comments'] + '\\n');
+          appendFileSync(process.env.GITHUB_OUTPUT, 'library_database_id=' + ids['reading-friends-library'] + '\\n');
+          console.log('Both dedicated D1 database bindings are ready.');
           NODE
-
-      - name: Apply D1 schema
+      - name: Apply comments and Reader Library D1 schemas
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: wrangler d1 migrations apply reading-friends-comments --remote --config source/cloudflare/reading-friends-comments/wrangler.jsonc
+        run: |
+          wrangler d1 migrations apply reading-friends-comments --remote --config source/cloudflare/reading-friends-comments/wrangler.jsonc
+          wrangler d1 migrations apply reading-friends-library --remote --config source/cloudflare/reading-friends-comments/wrangler.jsonc
 
       - name: Deploy isolated Worker
         env:
@@ -108,7 +127,7 @@ jobs:
           for attempt in $(seq 1 12); do
             if curl --fail --silent --show-error https://reading-friends-comments.xrayman0127-12c.workers.dev/api/health -o /tmp/rf-health.json; then
               cat /tmp/rf-health.json
-              node -e "const h=require('/tmp/rf-health.json'); if(h.status!=='ok'||h.database!=='ok') process.exit(1)"
+              node -e "const h=require('/tmp/rf-health.json'); if(h.status!=='ok'||h.database!=='ok'||h.library_database!=='ok') process.exit(1)"
               exit 0
             fi
             sleep 5
@@ -144,6 +163,7 @@ jobs:
           let cookie = '';
           let csrf = '';
           let commentId = '';
+          let libraryId = '';
           const articlePath = '/__reading_friends_deploy_check__/' + Date.now() + '/';
           try {
             const loginResponse = await fetch(api + '/api/admin/login', {
@@ -242,15 +262,69 @@ jobs:
               headers: { cookie, 'x-csrf-token': csrf }
             }), 'Suggestion smoke-test cleanup');
 
+            const libraryTitle = 'اختبار مكتبة القراء ' + Date.now();
+            const libraryResponse = await fetch(api + '/api/library/submissions', {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({
+                bookTitle: libraryTitle,
+                bookAuthor: 'مؤلف تجريبي',
+                type: 'review',
+                rating: 5,
+                recommendation: 'yes',
+                spoiler: false,
+                nickname: 'اختبار آلي',
+                content: 'هذه مراجعة آلية مؤقتة للتحقق من استقبال المشاركات ومراجعتها ونشرها في مكتبة القراء. '.repeat(2),
+                website: ''
+              })
+            });
+            const librarySubmission = await parse(libraryResponse, 'Reader Library submission');
+            if (!librarySubmission.ok) fail('Reader Library submission was not accepted.');
+
+            const libraryQueue = await parse(await fetch(api + '/api/admin/library/submissions?status=pending', {
+              headers: { cookie }
+            }), 'Reader Library moderation queue');
+            const libraryItem = (libraryQueue.submissions || []).find((item) => item.book_title === libraryTitle);
+            if (!libraryItem) fail('Reader Library submission did not enter the moderation queue.');
+            libraryId = libraryItem.id;
+            csrf = libraryQueue.csrf || csrf;
+
+            await parse(await fetch(api + '/api/admin/library/submissions/' + libraryId, {
+              method: 'PATCH',
+              headers: { cookie, 'x-csrf-token': csrf, 'content-type': 'application/json' },
+              body: JSON.stringify({ status: 'approved' })
+            }), 'Reader Library publication');
+
+            const publicLibrary = await parse(await fetch(api + '/api/library?q=' + encodeURIComponent(libraryTitle)), 'Public Reader Library');
+            if (!(publicLibrary.submissions || []).some((item) => item.slug === libraryItem.slug)) {
+              fail('Approved Reader Library submission was not visible publicly.');
+            }
+            const publicPage = await fetch(api + '/library/' + encodeURIComponent(libraryItem.slug));
+            if (!publicPage.ok || !(await publicPage.text()).includes(libraryTitle)) {
+              fail('Published Reader Library page could not be opened.');
+            }
+
+            await parse(await fetch(api + '/api/admin/library/submissions/' + libraryId, {
+              method: 'DELETE',
+              headers: { cookie, 'x-csrf-token': csrf }
+            }), 'Reader Library smoke-test cleanup');
+            libraryId = '';
+
             await parse(await fetch(api + '/api/admin/logout', {
               method: 'POST',
               headers: { cookie, 'x-csrf-token': csrf }
             }), 'Admin logout');
             cookie = '';
-            console.log('End-to-end comments + suggestions, D1, proof-of-work, moderation, CSRF and cleanup: PASS');
+            console.log('End-to-end comments + suggestions + Reader Library, separate D1, moderation, CSRF and cleanup: PASS');
           } catch (error) {
             if (commentId && cookie && csrf) {
               await fetch(api + '/api/admin/comments/' + commentId, {
+                method: 'DELETE',
+                headers: { cookie, 'x-csrf-token': csrf }
+              }).catch(() => {});
+            }
+            if (libraryId && cookie && csrf) {
+              await fetch(api + '/api/admin/library/submissions/' + libraryId, {
                 method: 'DELETE',
                 headers: { cookie, 'x-csrf-token': csrf }
               }).catch(() => {});
