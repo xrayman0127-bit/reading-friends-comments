@@ -143,12 +143,7 @@ jobs:
         env:
           API_URL: https://reading-friends-comments.xrayman0127-12c.workers.dev
           ADMIN_PASSWORD: ${{ secrets.READING_FRIENDS_ADMIN_PASSWORD }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
-          wrangler tail --config source/cloudflare/reading-friends-comments/wrangler.jsonc --format json > /tmp/reader-friends-worker-tail.log 2>&1 &
-          TAIL_PID=$!
-          trap 'kill "$TAIL_PID" 2>/dev/null || true; wait "$TAIL_PID" 2>/dev/null || true; echo "Worker runtime diagnostics:"; cat /tmp/reader-friends-worker-tail.log' EXIT
-          sleep 2
           node --input-type=module <<'NODE'
           import { webcrypto } from 'node:crypto';
           globalThis.crypto ??= webcrypto;
