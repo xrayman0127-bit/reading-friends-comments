@@ -26,7 +26,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: xrayman0127-bit/xrayman0127-bit.github.io
-          ref: feature/reading-friends-comments-v1
+          ref: feature/reader-suggestions
           path: source
 
       - uses: actions/setup-node@v4
