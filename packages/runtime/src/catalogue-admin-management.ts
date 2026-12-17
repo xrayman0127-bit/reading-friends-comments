@@ -46,7 +46,7 @@ export async function handleCatalogueAdminUpdate(
   if (targetAdminId === owner.auth.admin.admin_id) {
     return json({ error: 'you cannot change your own account' }, 403);
   }
-  const limited = await applyRateLimit(env.RATE_LIMITER, 'rf-admin-manage');
+  const limited = await applyRateLimit(request, env.RATE_LIMITER, 'catalogue-admin-manage');
   if (limited) return limited;
 
   const read = await readJsonBody(request, 2048);
