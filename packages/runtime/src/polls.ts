@@ -157,7 +157,7 @@ export async function handleListPolls(request: Request, env: Env): Promise<Respo
 
 /** GET /api/polls/challenge?hostContext=..&articlePath=.. — signed PoW challenge. */
 export async function handlePollChallenge(request: Request, env: Env): Promise<Response> {
-  const limited = await applyRateLimit(env.RATE_LIMITER, 'challenge');
+  const limited = await applyRateLimit(request, env.RATE_LIMITER, 'polls-challenge');
   if (limited) return limited;
 
   const url = new URL(request.url);
@@ -200,7 +200,7 @@ export async function handlePollChallenge(request: Request, env: Env): Promise<R
  *         expiresAt, signature, nonce, voterToken? }
  */
 export async function handlePollVote(request: Request, env: Env): Promise<Response> {
-  const limited = await applyRateLimit(env.RATE_LIMITER, 'comments');
+  const limited = await applyRateLimit(request, env.RATE_LIMITER, 'polls-vote');
   if (limited) return limited;
 
   const maxBytes = envNumber(env.MAX_REQUEST_BYTES, DEFAULTS.MAX_REQUEST_BYTES);
@@ -405,7 +405,7 @@ export async function handlePollVote(request: Request, env: Env): Promise<Respon
  * never revealed to us.
  */
 export async function handlePollRevoke(request: Request, env: Env): Promise<Response> {
-  const limited = await applyRateLimit(env.RATE_LIMITER, 'comments');
+  const limited = await applyRateLimit(request, env.RATE_LIMITER, 'polls-revoke');
   if (limited) return limited;
 
   const maxBytes = envNumber(env.MAX_REQUEST_BYTES, DEFAULTS.MAX_REQUEST_BYTES);
