@@ -20,6 +20,8 @@ jobs:
         run: npm run build --workspace @staticlayer/protocol
       - name: Typecheck
         run: npm run typecheck
+      - name: Check admin JavaScript syntax
+        run: node --check packages/runtime/static/admin.js && node --check packages/runtime/static/rf-admin.js
       - name: Tests
         run: npm test
       - name: Build (all packages)

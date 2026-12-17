@@ -152,7 +152,7 @@ export function handleAdminAccessStatus(request: Request, env: Env): Response {
 
 /** POST /api/admin/access — verify the Cf-Access-Jwt-Assertion and log in. */
 export async function handleAdminAccessLogin(request: Request, env: Env): Promise<Response> {
-  const limited = await applyRateLimit(env.RATE_LIMITER, 'login');
+  const limited = await applyRateLimit(request, env.RATE_LIMITER, 'admin-access-login');
   if (limited) return limited;
 
   const team = teamDomain(env);

@@ -14,6 +14,23 @@ import {
 } from './admin-config.ts';
 import { handleAdminLogin, handleAdminLogout, handleAdminSession } from './admin.ts';
 import {
+  handleCatalogueAdminLogin,
+  handleCatalogueAdminLogout,
+  handleCatalogueAdminSession,
+  handleCatalogueInviteCreate,
+  handleCatalogueInviteRedeem,
+} from './catalogue-admin-auth.ts';
+import { handleCatalogueAdminList, handleCatalogueAdminUpdate } from './catalogue-admin-management.ts';
+import {
+  handlePublicBookList,
+  handleCatalogueBookList,
+  handleCatalogueBookCreate,
+  handleCatalogueBookUpdate,
+  handleCatalogueBookSubmit,
+  handleCatalogueBookPublish,
+  handleCatalogueBookArchive,
+} from './catalogue-books.ts';
+import {
   handleAdminBulkComments,
   handleAdminDeleteComment,
   handleAdminExport,
@@ -41,6 +58,9 @@ import { handleStatic } from './static.ts';
 import { handleAdminCheckUpdates } from './updates.ts';
 import { ensureSchema } from './schema.ts';
 import { healthPayload } from './version.ts';
+import { handleBookFileUpload, handlePublicBookFile } from './catalogue-book-files.ts';
+import { handlePublicCategoryList, handleCatalogueCategoryList, handleCatalogueCategoryCreate, handleCatalogueCategoryUpdate } from './catalogue-categories.ts';
+import { handleCatalogueOwnerBootstrap } from './catalogue-owner-bootstrap.ts';
 
 /**
  * StaticLayer v1 — Cloudflare Worker (Phase 2).
@@ -158,6 +178,83 @@ const worker: ExportedHandler<Env> = {
     }
     if (pathname === '/api/polls/revoke' && method === 'POST') {
       return respond(handlePollRevoke(request, env));
+    }
+    const pathParts = pathname.split('/');
+    if (pathParts.length === 6 && pathParts[1] === 'api' && pathParts[2] === 'rf' && pathParts[3] === 'books' &&
+        (pathParts[5] === 'cover' || pathParts[5] === 'pdf') && method === 'GET') {
+      return respond(handlePublicBookFile(request, env, pathParts[4] as string, pathParts[5] as string));
+    }
+    if (pathParts.length === 8 && pathParts[1] === 'api' && pathParts[2] === 'rf' && pathParts[3] === 'admin' &&
+        pathParts[4] === 'books' && pathParts[6] === 'files' &&
+        (pathParts[7] === 'cover' || pathParts[7] === 'pdf') && method === 'PUT') {
+      return respond(handleBookFileUpload(request, env, pathParts[5] as string, pathParts[7] as string));
+    }
+    // Public and administrator book categories.
+    if (pathname === '/api/rf/categories' && method === 'GET') {
+      return respond(handlePublicCategoryList(request, env));
+    }
+    if (pathname === '/api/rf/admin/categories' && method === 'GET') {
+      return respond(handleCatalogueCategoryList(request, env));
+    }
+    if (pathname === '/api/rf/admin/categories' && method === 'POST') {
+      return respond(handleCatalogueCategoryCreate(request, env));
+    }
+    const catalogueCategoryMatch = pathname.match(/^\/api\/rf\/admin\/categories\/([^/]+)$/);
+    if (catalogueCategoryMatch && method === 'PATCH') {
+      return respond(handleCatalogueCategoryUpdate(request, env, catalogueCategoryMatch[1] as string));
+    }
+    // Public Reading Friends catalogue exposes published metadata only.
+    if (pathname === '/api/rf/books' && method === 'GET') {
+      return respond(handlePublicBookList(request, env));
+    }
+    // Catalogue administration: every mutation requires an independent admin session + CSRF.
+    if (pathname === '/api/rf/admin/books' && method === 'GET') {
+      return respond(handleCatalogueBookList(request, env));
+    }
+    if (pathname === '/api/rf/admin/books' && method === 'POST') {
+      return respond(handleCatalogueBookCreate(request, env));
+    }
+    const catalogueBookSubmitMatch = pathname.match(/^\/api\/rf\/admin\/books\/([^/]+)\/submit$/);
+    if (catalogueBookSubmitMatch && method === 'POST') {
+      return respond(handleCatalogueBookSubmit(request, env, catalogueBookSubmitMatch[1] as string));
+    }
+    const catalogueBookPublishMatch = pathname.match(/^\/api\/rf\/admin\/books\/([^/]+)\/publish$/);
+    if (catalogueBookPublishMatch && method === 'POST') {
+      return respond(handleCatalogueBookPublish(request, env, catalogueBookPublishMatch[1] as string));
+    }
+    const catalogueBookArchiveMatch = pathname.match(/^\/api\/rf\/admin\/books\/([^/]+)\/archive$/);
+    if (catalogueBookArchiveMatch && method === 'POST') {
+      return respond(handleCatalogueBookArchive(request, env, catalogueBookArchiveMatch[1] as string));
+    }
+    const catalogueBookMatch = pathname.match(/^\/api\/rf\/admin\/books\/([^/]+)$/);
+    if (catalogueBookMatch && method === 'PATCH') {
+      return respond(handleCatalogueBookUpdate(request, env, catalogueBookMatch[1] as string));
+    }
+    if (pathname === '/api/rf/admin/bootstrap-owner' && method === 'POST') {
+      return respond(handleCatalogueOwnerBootstrap(request, env));
+    }
+    // Reading Friends catalogue administrators use an isolated identity/session system.
+    if (pathname === '/api/rf/admin/login' && method === 'POST') {
+      return respond(handleCatalogueAdminLogin(request, env));
+    }
+    if (pathname === '/api/rf/admin/session' && method === 'GET') {
+      return respond(handleCatalogueAdminSession(request, env));
+    }
+    if (pathname === '/api/rf/admin/logout' && method === 'POST') {
+      return respond(handleCatalogueAdminLogout(request, env));
+    }
+    if (pathname === '/api/rf/admin/invites' && method === 'POST') {
+      return respond(handleCatalogueInviteCreate(request, env));
+    }
+    if (pathname === '/api/rf/admin/invites/redeem' && method === 'POST') {
+      return respond(handleCatalogueInviteRedeem(request, env));
+    }
+    if (pathname === '/api/rf/admin/admins' && method === 'GET') {
+      return respond(handleCatalogueAdminList(request, env));
+    }
+    const catalogueAdminMatch = pathname.match(/^\/api\/rf\/admin\/admins\/([^/]+)$/);
+    if (catalogueAdminMatch && method === 'PATCH') {
+      return respond(handleCatalogueAdminUpdate(request, env, catalogueAdminMatch[1] as string));
     }
     if (pathname === '/api/admin/login' && method === 'POST') {
       return respond(handleAdminLogin(request, env));

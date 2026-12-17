@@ -34,6 +34,7 @@ describe('D1 schema bootstrap (installer gap)', () => {
     for (const table of [
       'comments', 'reactions', 'settings', 'moderation_lists', 'blocked_terms',
       'used_challenges', 'polls', 'poll_votes', 'comment_flags', 'comment_votes',
+      'rf_admin_users', 'rf_admin_invites', 'rf_admin_sessions', 'rf_book_categories', 'rf_books', 'rf_admin_audit',
     ]) {
       const row = await db
         .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name = ?")
@@ -60,7 +61,7 @@ describe('D1 schema bootstrap (installer gap)', () => {
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toContain('application/json');
     const body = (await res.json()) as { schemaVersion: number };
-    expect(body.schemaVersion).toBe(11);
+    expect(body.schemaVersion).toBe(13);
   });
 
   it('bootstrap is idempotent across repeated calls', async () => {

@@ -75,7 +75,7 @@ function requireString(data: Record<string, unknown>, key: string): string | nul
 }
 
 export async function handleSubmitComment(request: Request, env: Env): Promise<Response> {
-  const limited = await applyRateLimit(env.RATE_LIMITER, 'comments');
+  const limited = await applyRateLimit(request, env.RATE_LIMITER, 'comments-submit');
   if (limited) return limited;
 
   const maxBytes = envNumber(env.MAX_REQUEST_BYTES, DEFAULTS.MAX_REQUEST_BYTES);
@@ -321,7 +321,7 @@ export async function handleSubmitComment(request: Request, env: Env): Promise<R
  * { comment_id, created_at, challenge_id } — no reason text, no identity.
  */
 export async function handleFlagComment(request: Request, env: Env): Promise<Response> {
-  const limited = await applyRateLimit(env.RATE_LIMITER, 'comments');
+  const limited = await applyRateLimit(request, env.RATE_LIMITER, 'comments-flag');
   if (limited) return limited;
 
   const maxBytes = envNumber(env.MAX_REQUEST_BYTES, DEFAULTS.MAX_REQUEST_BYTES);
@@ -429,7 +429,7 @@ export async function handleFlagComment(request: Request, env: Env): Promise<Res
  * browser can like each comment once; no personal data, no cookies.
  */
 export async function handleVoteComment(request: Request, env: Env): Promise<Response> {
-  const limited = await applyRateLimit(env.RATE_LIMITER, 'comments');
+  const limited = await applyRateLimit(request, env.RATE_LIMITER, 'comments-vote');
   if (limited) return limited;
 
   const maxBytes = envNumber(env.MAX_REQUEST_BYTES, DEFAULTS.MAX_REQUEST_BYTES);

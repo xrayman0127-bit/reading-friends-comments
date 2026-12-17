@@ -4,19 +4,28 @@ import { json } from './http.ts';
 /**
  * Edge-local rate limiting (see docs/cloudflare-assumptions.md §5).
  *
- * The Rate Limit binding is per-Cloudflare-location, eventually consistent and
- * permissive — it is a backstop, NOT a security boundary. The primary defenses
- * are PoW + anti-replay. Keys are route-scoped (never raw IPs, per Cloudflare
- * guidance).
+ * Cloudflare's CF-Connecting-IP header identifies the client at the Worker
+ * edge. Hash it before using it as a Rate Limit key so the raw IP is never
+ * sent to or retained by the Rate Limit service. The route scope prevents
+ * unrelated endpoints from consuming one another's allowance.
  *
- * If the binding is absent (tests, local without the binding), we skip the
- * check and continue — rate limiting is a mitigation, not a gate.
+ * The binding is per-Cloudflare-location and eventually consistent; it is a
+ * mitigation, not a security boundary. If the binding or trusted client IP is
+ * unavailable (tests/local requests), skip the check rather than falling
+ * back to a shared route-wide key that could throttle every visitor.
  */
 export async function applyRateLimit(
+  request: Request,
   limiter: RateLimit | undefined,
-  key: string,
+  scope: string,
 ): Promise<Response | null> {
   if (!limiter) return null;
-  const { success } = await limiter.limit({ key });
+
+  const clientIp = request.headers.get('CF-Connecting-IP');
+  if (!clientIp || clientIp.length > 64) return null;
+
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(clientIp));
+  const fingerprint = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+  const { success } = await limiter.limit({ key: `rf:${scope}:${fingerprint}` });
   return success ? null : json({ error: 'rate limit exceeded' }, 429);
 }

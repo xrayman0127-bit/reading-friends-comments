@@ -144,7 +144,7 @@ export async function handleReactionChallenge(request: Request, env: Env): Promi
   if (options.length === 0) {
     return json({ error: 'reactions are disabled on this deployment' }, 400);
   }
-  const limited = await applyRateLimit(env.RATE_LIMITER, 'reaction-challenge');
+  const limited = await applyRateLimit(request, env.RATE_LIMITER, 'reaction-challenge');
   if (limited) return limited;
 
   const url = new URL(request.url);
@@ -330,8 +330,9 @@ export async function handlePostReaction(request: Request, env: Env): Promise<Re
 
   // ---- per-article rate limit (hashed key, never IP) ----
   const limitedArticle = await applyRateLimit(
+    request,
     env.RATE_LIMITER,
-    `reaction:${stableKey(articlePath)}`,
+    `reaction-submit:${stableKey(articlePath)}`,
   );
   if (limitedArticle) return limitedArticle;
 

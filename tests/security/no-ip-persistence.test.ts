@@ -7,7 +7,9 @@ import { fileURLToPath } from 'node:url';
  * Structural evidence for SECURITY_AUDIT_REPORT.md —
  * "No App-Level IP Persistence":
  *   1. The D1 schema declares NO IP/geo/fingerprint columns.
- *   2. The public widget source uses `textContent` and NEVER `innerHTML`.
+ *   2. Request handlers do not read client IP headers; the dedicated rate
+ *      limiter hashes Cloudflare's edge-provided IP before using it as a key.
+ *   3. The public widget source uses `textContent` and NEVER `innerHTML`.
  * (Pure static checks — no worker is spawned.)
  */
 
@@ -48,7 +50,7 @@ describe('No application-level IP persistence (structural)', () => {
     expect(src).not.toMatch(/document\.write/);
   });
 
-  it('the runtime never reads the client IP header (no cf-connecting-ip usage)', () => {
+  it('application handlers do not read client IP headers directly', () => {
     const runtimeFiles = [
       'comments.ts',
       'comments-read.ts',
@@ -57,7 +59,6 @@ describe('No application-level IP persistence (structural)', () => {
       'admin-comments.ts',
       'session.ts',
       'auth.ts',
-      'ratelimit.ts',
       'retention.ts',
       'index.ts',
     ];
@@ -65,5 +66,14 @@ describe('No application-level IP persistence (structural)', () => {
       const src = readFileSync(join(ROOT, 'packages', 'runtime', 'src', f), 'utf8');
       expect(src, `${f} must not read the client IP`).not.toMatch(/cf-connecting-ip|request\.headers\.get\(['"]cf/i);
     }
+  });
+
+  it('the rate limiter hashes the trusted edge IP before creating its key', () => {
+    const src = readFileSync(join(ROOT, 'packages', 'runtime', 'src', 'ratelimit.ts'), 'utf8');
+    expect(src).toMatch(/headers\.get\(['"]CF-Connecting-IP['"]\)/i);
+    expect(src).toContain("crypto.subtle.digest('SHA-256'");
+    expect(src).toContain('key: `rf:${scope}:${fingerprint}`');
+    expect(src).not.toMatch(/key:\s*`[^\n]*\$\{clientIp\}/);
+    expect(src).not.toMatch(/\.prepare\(|\.batch\(/);
   });
 });

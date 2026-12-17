@@ -140,7 +140,7 @@ export function handleGithubStatus(_request: Request, env: Env): Response {
 
 /** GET /api/admin/github/start — begin the OAuth dance (302 to GitHub). */
 export async function handleGithubStart(request: Request, env: Env): Promise<Response> {
-  const limited = await applyRateLimit(env.RATE_LIMITER, 'login');
+  const limited = await applyRateLimit(request, env.RATE_LIMITER, 'github-oauth-start');
   if (limited) return limited;
 
   if (!githubConfigured(env)) {
@@ -161,7 +161,7 @@ export async function handleGithubStart(request: Request, env: Env): Promise<Res
 
 /** GET /api/admin/github/callback — exchange code, check allowlist, sign in. */
 export async function handleGithubCallback(request: Request, env: Env): Promise<Response> {
-  const limited = await applyRateLimit(env.RATE_LIMITER, 'login');
+  const limited = await applyRateLimit(request, env.RATE_LIMITER, 'github-oauth-callback');
   if (limited) return limited;
 
   if (!githubConfigured(env)) {
