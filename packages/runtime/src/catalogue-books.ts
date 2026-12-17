@@ -134,7 +134,7 @@ export async function handleCatalogueBookList(request: Request, env: Env): Promi
 export async function handleCatalogueBookCreate(request: Request, env: Env): Promise<Response> {
   const auth = await authenticate(request, env, ['owner', 'catalog_admin', 'catalog_editor']);
   if (!auth.ok) return auth.response;
-  const limited = await applyRateLimit(env.RATE_LIMITER, 'rf-book-create');
+  const limited = await applyRateLimit(request, env.RATE_LIMITER, 'book-create');
   if (limited) return limited;
   const read = await readJsonBody(request, 65536);
   if (!read.ok) return json({ error: 'invalid body' }, read.status);
