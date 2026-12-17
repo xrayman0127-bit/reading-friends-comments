@@ -51,12 +51,20 @@ function uploadFile(bookId,kind,file) {
 function saveBook(ev) {
   ev.preventDefault(); var button=$('save-book'); button.disabled=true; status('app-status','جارٍ حفظ بيانات الكتاب…');
   var id=$('book-id').value, method=id?'PATCH':'POST', path=id?'/api/rf/admin/books/'+encodeURIComponent(id):'/api/rf/admin/books';
+  var metadataSaved=false;
   api(path,{method:method,json:bookPayload()}).then(function(d){
+    metadataSaved=true;
     var bookId=id||d.book.id;
     return Promise.all([uploadFile(bookId,'cover',$('cover-file').files[0]),uploadFile(bookId,'pdf',$('pdf-file').files[0])]).then(function(){
       status('app-status','تم حفظ الكتاب والملفات المرفقة.','good'); resetEditor(); switchTab('books');
     });
-  }).catch(function(e){status('app-status','تعذر الحفظ: '+e.message,'error');}).finally(function(){button.disabled=false;});
+  }).catch(function(e){
+    if(metadataSaved){
+      status('app-status','تم حفظ بيانات الكتاب، لكن تعذر رفع أحد الملفات: '+e.message+'؛ لا تُنشئ الكتاب مرة أخرى. يمكنك تعديل المسودة وإعادة رفع الملف بعد إعداد مخزن R2.','error');
+    } else {
+      status('app-status','تعذر حفظ بيانات الكتاب: '+e.message,'error');
+    }
+  }).finally(function(){button.disabled=false;});
 }
 function editBook(b) {
   $('book-id').value=b.id; $('book-title').value=b.title||''; $('book-slug').value=b.slug||'';
