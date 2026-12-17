@@ -8,7 +8,7 @@
 export const RUNTIME_VERSION = '1.7.1';
 
 /** Number of applied migrations (001..011). */
-export const SCHEMA_VERSION = 11;
+export const SCHEMA_VERSION = 12;
 
 /** Single source of truth for health payloads. */
 export function healthPayload(): { name: string; status: string; version: string; schemaVersion: number } {
