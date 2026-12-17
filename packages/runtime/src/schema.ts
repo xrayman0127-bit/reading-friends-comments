@@ -108,7 +108,7 @@ const SCHEMA_STATEMENTS: string[] = [
     UNIQUE (comment_id, voter_hash)
   ) WITHOUT ROWID`,
   `CREATE INDEX IF NOT EXISTS idx_comment_votes_comment ON comment_votes (comment_id)`,
-  // 012_reading_friends_catalogue_admin.sql — isolated book catalogue/admin data.
+  // 012_reading_friends_catalogue_admin.sql + 013_single_catalogue_owner.sql — isolated catalogue/admin data and single-owner guard.
   `CREATE TABLE IF NOT EXISTS rf_admin_users (
     admin_id TEXT PRIMARY KEY,
     username TEXT NOT NULL,
