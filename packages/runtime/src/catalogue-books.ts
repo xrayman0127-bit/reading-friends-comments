@@ -82,13 +82,15 @@ function parseBookInput(value: unknown, partial = false): { ok: true; input: Par
   return { ok: true, input };
 }
 
-async function authenticate(request: Request, env: Env, roles: Role[]) {
+async function authenticate(request: Request, env: Env, roles: Role[], requireCsrf = true) {
   const result = await requireCatalogueAdmin(request, env);
   if (!result.ok) return { ok: false as const, response: result.response };
   if (!roles.includes(result.auth.admin.role)) return { ok: false as const, response: json({ error: 'forbidden' }, 403) };
-  const csrf = request.headers.get('x-csrf-token');
-  if (!csrf || csrf.length > 128 || !constantTimeEqual(new TextEncoder().encode(csrf), new TextEncoder().encode(result.auth.csrf))) {
-    return { ok: false as const, response: json({ error: 'invalid csrf token' }, 403) };
+  if (requireCsrf) {
+    const csrf = request.headers.get('x-csrf-token');
+    if (!csrf || csrf.length > 128 || !constantTimeEqual(new TextEncoder().encode(csrf), new TextEncoder().encode(result.auth.csrf))) {
+      return { ok: false as const, response: json({ error: 'invalid csrf token' }, 403) };
+    }
   }
   return { ok: true as const, admin: result.auth.admin };
 }
@@ -113,7 +115,7 @@ export async function handlePublicBookList(_request: Request, env: Env): Promise
 }
 
 export async function handleCatalogueBookList(request: Request, env: Env): Promise<Response> {
-  const auth = await authenticate(request, env, ['owner', 'catalog_admin', 'catalog_editor']);
+  const auth = await authenticate(request, env, ['owner', 'catalog_admin', 'catalog_editor'], false);
   if (!auth.ok) return auth.response;
   const status = new URL(request.url).searchParams.get('status');
   const allowed: BookStatus[] = ['draft', 'pending_review', 'published', 'archived'];
@@ -181,6 +183,10 @@ export async function handleCatalogueBookUpdate(request: Request, env: Env, book
       updates.push(`${column} = ?`);
       values.push(key === 'authors' ? JSON.stringify(parsed.input[key]) : parsed.input[key]);
     }
+  }
+  if (parsed.input.categoryId) {
+    const category = await env.DB.prepare('SELECT category_id FROM rf_book_categories WHERE category_id = ? AND active = 1').bind(parsed.input.categoryId).first();
+    if (!category) return json({ error: 'category not found' }, 400);
   }
   const now = Math.floor(Date.now() / 1000);
   updates.push('updated_by = ?', 'updated_at = ?');
