@@ -1,9 +1,55 @@
+import { AwsClient } from 'aws4fetch';
 import type { Env } from './env.ts';
 import { json } from './http.ts';
 import { requireCatalogueAdmin } from './catalogue-admin-auth.ts';
 import { constantTimeEqual, sha256, bytesToBase64Url } from '@staticlayer/protocol';
 
 type FileKind = 'cover' | 'pdf';
+
+function b2Client(env: Env): { client: AwsClient; objectUrl: (key: string) => string } | null {
+  if (!env.B2_ENDPOINT || !env.B2_BUCKET_NAME || !env.B2_REGION || !env.B2_KEY_ID || !env.B2_APPLICATION_KEY) return null;
+  let endpoint: URL;
+  try {
+    endpoint = new URL(env.B2_ENDPOINT);
+    if (endpoint.protocol !== 'https:' || endpoint.username || endpoint.password || endpoint.search || endpoint.hash) return null;
+  } catch { return null; }
+  const base = endpoint.toString().replace(/\/$/, '');
+  return {
+    client: new AwsClient({
+      accessKeyId: env.B2_KEY_ID,
+      secretAccessKey: env.B2_APPLICATION_KEY,
+      service: 's3',
+      region: env.B2_REGION,
+      retries: 2,
+    }),
+    objectUrl: (key: string) => `${base}/${encodeURIComponent(env.B2_BUCKET_NAME!)}/${key.split('/').map(encodeURIComponent).join('/')}`,
+  };
+}
+
+async function putPrivateObject(env: Env, key: string, bytes: ArrayBuffer, type: string, metadata: Record<string, string>): Promise<void> {
+  const storage = b2Client(env);
+  if (!storage) throw new Error('B2 storage is not configured');
+  const headers = new Headers({ 'content-type': type, 'cache-control': 'private, no-store' });
+  for (const [name, value] of Object.entries(metadata)) headers.set(`x-amz-meta-${name.toLowerCase()}`, value);
+  const response = await storage.client.fetch(storage.objectUrl(key), { method: 'PUT', headers, body: bytes });
+  if (!response.ok) throw new Error(`B2 upload failed: ${response.status}`);
+}
+
+async function getPrivateObject(env: Env, key: string): Promise<Response | null> {
+  const storage = b2Client(env);
+  if (!storage) return null;
+  const response = await storage.client.fetch(storage.objectUrl(key), { method: 'GET' });
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error(`B2 download failed: ${response.status}`);
+  return response;
+}
+
+async function deletePrivateObject(env: Env, key: string): Promise<void> {
+  const storage = b2Client(env);
+  if (!storage) throw new Error('B2 storage is not configured');
+  const response = await storage.client.fetch(storage.objectUrl(key), { method: 'DELETE' });
+  if (!response.ok && response.status !== 404) throw new Error(`B2 delete failed: ${response.status}`);
+}
 const LIMITS: Record<FileKind, number> = { cover: 4 * 1024 * 1024, pdf: 25 * 1024 * 1024 };
 const TYPES: Record<FileKind, string[]> = {
   cover: ['image/jpeg', 'image/png', 'image/webp'],
@@ -33,14 +79,14 @@ async function audit(env: Env, actor: string, action: string, bookId: string) {
   ).bind(crypto.randomUUID(), actor, action, bookId, Math.floor(Date.now() / 1000)).run();
 }
 
-/** Upload raw bytes to a private R2 bucket. No object URL or key is returned to clients. */
+/** Upload raw bytes to a private Backblaze B2 bucket through its S3-compatible API. */
 export async function handleBookFileUpload(request: Request, env: Env, bookId: string, kind: string): Promise<Response> {
   const auth = await requireCatalogueAdmin(request, env);
   if (!auth.ok) return auth.response;
   if (!csrfValid(request, auth.auth.csrf)) return json({ error: 'invalid csrf token' }, 403);
   if (kind !== 'cover' && kind !== 'pdf') return json({ error: 'invalid file kind' }, 400);
   const fileKind = kind as FileKind;
-  if (!env.BOOK_FILES) return json({ error: 'private file storage is not configured' }, 503);
+  if (!b2Client(env)) return json({ error: 'private file storage is not configured' }, 503);
   if (!/^[A-Za-z0-9_-]{8,64}$/.test(bookId)) return json({ error: 'invalid book id' }, 400);
 
   const type = (request.headers.get('content-type') ?? '').split(';', 1)[0]?.trim().toLowerCase() ?? '';
@@ -68,10 +114,7 @@ export async function handleBookFileUpload(request: Request, env: Env, bookId: s
   const digest = bytesToBase64Url(await sha256(data));
   const key = `reading-friends/books/${bookId}/${crypto.randomUUID()}.${EXTENSIONS[type]}`;
   try {
-    await env.BOOK_FILES.put(key, bytes, {
-      httpMetadata: { contentType: type, cacheControl: 'private, no-store' },
-      customMetadata: { sha256: digest, bookId, kind: fileKind },
-    });
+    await putPrivateObject(env, key, bytes, type, { sha256: digest, bookid: bookId, kind: fileKind });
   } catch {
     return json({ error: 'private storage upload failed' }, 502);
   }
@@ -87,33 +130,35 @@ export async function handleBookFileUpload(request: Request, env: Env, bookId: s
         .bind(key, auth.auth.admin.admin_id, now, bookId).run();
     }
   } catch {
-    await env.BOOK_FILES.delete(key);
+    await deletePrivateObject(env, key);
     return json({ error: 'file metadata could not be saved' }, 500);
   }
   const previous = fileKind === 'cover' ? book.cover_object_key : book.pdf_object_key;
   if (previous && previous !== key) {
-    try { await env.BOOK_FILES.delete(previous); } catch { /* stale private object is harmless; cleanup can retry */ }
+    try { await deletePrivateObject(env, previous); } catch { /* stale private object is harmless; cleanup can retry */ }
   }
   await audit(env, auth.auth.admin.admin_id, `book.${fileKind}.upload`, bookId);
   return json({ ok: true, kind: fileKind, sizeBytes: bytes.byteLength, sha256: digest });
 }
 
-/** Stream files only through the Worker; never reveal R2 object keys or bucket URLs. */
+/** Stream private files only through the Worker; never reveal object keys or bucket URLs. */
 export async function handlePublicBookFile(_request: Request, env: Env, bookId: string, kind: string): Promise<Response> {
   if ((kind !== 'cover' && kind !== 'pdf') || !/^[A-Za-z0-9_-]{8,64}$/.test(bookId)) return json({ error: 'not found' }, 404);
-  if (!env.BOOK_FILES) return json({ error: 'not found' }, 404);
+  if (!b2Client(env)) return json({ error: 'not found' }, 404);
   const column = kind === 'cover' ? 'cover_object_key' : 'pdf_object_key';
   const row = await env.DB.prepare(`SELECT ${column} AS object_key FROM rf_books WHERE book_id = ? AND status = 'published'`)
     .bind(bookId).first<{ object_key: string | null }>();
   if (!row?.object_key) return json({ error: 'not found' }, 404);
-  const object = await env.BOOK_FILES.get(row.object_key);
-  if (!object) return json({ error: 'not found' }, 404);
+  let object: Response | null;
+  try { object = await getPrivateObject(env, row.object_key); } catch { return json({ error: 'private file storage unavailable' }, 502); }
+  if (!object?.body) return json({ error: 'not found' }, 404);
   const headers = new Headers();
-  object.writeHttpMetadata(headers);
-  headers.set('content-type', kind === 'cover' ? (object.httpMetadata?.contentType ?? 'application/octet-stream') : 'application/pdf');
+  const storedType = object.headers.get('content-type') ?? 'application/octet-stream';
+  headers.set('content-type', kind === 'cover' ? storedType : 'application/pdf');
   headers.set('cache-control', 'private, no-store');
   headers.set('x-content-type-options', 'nosniff');
   if (kind === 'pdf') headers.set('content-disposition', 'attachment; filename="book.pdf"');
-  headers.set('content-length', String(object.size));
+  const size = object.headers.get('content-length');
+  if (size) headers.set('content-length', size);
   return new Response(object.body, { status: 200, headers });
 }
