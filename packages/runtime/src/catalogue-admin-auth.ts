@@ -75,7 +75,7 @@ export async function requireCatalogueAdmin(request: Request, env: Env): Promise
     `SELECT s.csrf_token, a.admin_id, a.username, a.role, a.status
      FROM rf_admin_sessions s JOIN rf_admin_users a ON a.admin_id = s.admin_id
      WHERE s.session_hash = ? AND s.revoked_at IS NULL AND s.expires_at > ?`,
-  ).bind(tokenHash, now).first<AdminRow & { csrf_hash: string }>();
+  ).bind(tokenHash, now).first<AdminRow & { csrf_token: string }>();
   if (!row || row.status !== 'active') return { ok: false, response: json({ error: 'unauthorized' }, 401) };
   return {
     ok: true,
@@ -188,10 +188,6 @@ export async function handleCatalogueInviteRedeem(request: Request, env: Env): P
   ).bind(inviteHash, now).first<{ role: 'catalog_admin' | 'catalog_editor' }>();
   if (!invite) return json({ error: 'invitation invalid or expired' }, 400);
 
-  const adminId = crypto.randomUUID();
-  const username = body.username;
-  const passwordHash = await hashCataloguePassword(body.password);
-  const usernameNormalized = username.toLowerCase();
   // Claim the invite first. Only the request that changes redeemed_at from
   // NULL receives a role; concurrent redemption attempts cannot both succeed.
   const claimed = await env.DB.prepare(
@@ -213,5 +209,5 @@ export async function handleCatalogueInviteRedeem(request: Request, env: Env): P
   await env.DB.prepare(
     "INSERT INTO rf_admin_audit (event_id, actor_admin_id, action, target_type, target_id, outcome, created_at) VALUES (?, ?, 'invite.redeem', 'admin_user', ?, 'success', ?)",
   ).bind(crypto.randomUUID(), adminId, adminId, now).run();
-  return json({ ok: true, username, role: invite.role }, 201);
+  return json({ ok: true, username, role: claimed.role }, 201);
 }
