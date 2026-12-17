@@ -177,13 +177,15 @@ const worker: ExportedHandler<Env> = {
     if (pathname === '/api/polls/revoke' && method === 'POST') {
       return respond(handlePollRevoke(request, env));
     }
-    const publicBookFileMatch = pathname.match(/^\\/api\\/rf\\/books\\/([^/]+)\\/(cover|pdf)$/);
-    if (publicBookFileMatch && method === 'GET') {
-      return respond(handlePublicBookFile(request, env, publicBookFileMatch[1] as string, publicBookFileMatch[2] as string));
+    const pathParts = pathname.split('/');
+    if (pathParts.length === 6 && pathParts[1] === 'api' && pathParts[2] === 'rf' && pathParts[3] === 'books' &&
+        (pathParts[5] === 'cover' || pathParts[5] === 'pdf') && method === 'GET') {
+      return respond(handlePublicBookFile(request, env, pathParts[4] as string, pathParts[5] as string));
     }
-    const adminBookFileMatch = pathname.match(/^\\/api\\/rf\\/admin\\/books\\/([^/]+)\\/files\\/(cover|pdf)$/);
-    if (adminBookFileMatch && method === 'PUT') {
-      return respond(handleBookFileUpload(request, env, adminBookFileMatch[1] as string, adminBookFileMatch[2] as string));
+    if (pathParts.length === 8 && pathParts[1] === 'api' && pathParts[2] === 'rf' && pathParts[3] === 'admin' &&
+        pathParts[4] === 'books' && pathParts[6] === 'files' &&
+        (pathParts[7] === 'cover' || pathParts[7] === 'pdf') && method === 'PUT') {
+      return respond(handleBookFileUpload(request, env, pathParts[5] as string, pathParts[7] as string));
     }
     // Public Reading Friends catalogue exposes published metadata only.
     if (pathname === '/api/rf/books' && method === 'GET') {
