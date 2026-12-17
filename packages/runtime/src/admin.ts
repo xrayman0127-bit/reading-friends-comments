@@ -29,7 +29,7 @@ import { signSession } from './session.ts';
  *   comparison is timing-safe, which is the requirement.
  */
 export async function handleAdminLogin(request: Request, env: Env): Promise<Response> {
-  const limited = await applyRateLimit(env.RATE_LIMITER, 'login');
+  const limited = await applyRateLimit(request, env.RATE_LIMITER, 'admin-password-login');
   if (limited) return limited;
 
   const read = await readJsonBody(request, 4096);
