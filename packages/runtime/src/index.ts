@@ -20,6 +20,7 @@ import {
   handleCatalogueInviteCreate,
   handleCatalogueInviteRedeem,
 } from './catalogue-admin-auth.ts';
+import { handleCatalogueAdminList, handleCatalogueAdminUpdate } from './catalogue-admin-management.ts';
 import {
   handleAdminBulkComments,
   handleAdminDeleteComment,
@@ -181,6 +182,13 @@ const worker: ExportedHandler<Env> = {
     }
     if (pathname === '/api/rf/admin/invites/redeem' && method === 'POST') {
       return respond(handleCatalogueInviteRedeem(request, env));
+    }
+    if (pathname === '/api/rf/admin/admins' && method === 'GET') {
+      return respond(handleCatalogueAdminList(request, env));
+    }
+    const catalogueAdminMatch = pathname.match(/^\\/api\\/rf\\/admin\\/admins\\/([^/]+)$/);
+    if (catalogueAdminMatch && method === 'PATCH') {
+      return respond(handleCatalogueAdminUpdate(request, env, catalogueAdminMatch[1] as string));
     }
     if (pathname === '/api/admin/login' && method === 'POST') {
       return respond(handleAdminLogin(request, env));
