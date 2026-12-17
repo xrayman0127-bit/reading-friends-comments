@@ -14,6 +14,8 @@ export interface Env {
   POW_SECRET: string;
 
   DB: D1Database;
+  /** One-time secret; remove immediately after creating the first catalogue owner. */
+  RF_OWNER_BOOTSTRAP_SECRET?: string;
   /** Optional until the private R2 bucket is explicitly provisioned and bound. */
   BOOK_FILES?: R2Bucket;
   /** Optional in tests/local: the Worker degrades gracefully if absent. */
