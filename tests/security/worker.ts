@@ -33,6 +33,7 @@ export interface WorkerOptions {
    */
   edgeCacheTtlSeconds?: number;
   withRateLimiter?: boolean;
+  withBookFiles?: boolean;
   allowedOrigins?: string;
   reactionBase?: number;
   reactionCeiling?: number;
@@ -151,6 +152,7 @@ export async function spawnWorker(
           ? { serviceBindings: { GITHUB_OAUTH_SERVICE: 'github-mock' } }
           : {}),
         d1Databases: { DB: 'staticlayer-test' },
+        ...(options.withBookFiles ? { r2Buckets: { BOOK_FILES: 'reading-friends-private-books-test' } } : {}),
       },
       ...(options.mockGithub
         ? [
