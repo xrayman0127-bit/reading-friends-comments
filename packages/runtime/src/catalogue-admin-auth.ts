@@ -2,6 +2,7 @@ import {
   bytesToBase64Url,
   base64UrlToBytes,
   randomBytes,
+  sha256,
   utf8EncodeStrict,
   constantTimeEqual,
 } from '@staticlayer/protocol';
