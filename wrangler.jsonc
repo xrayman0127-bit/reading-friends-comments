@@ -18,7 +18,10 @@
     "CHALLENGE_TTL_SECONDS": 300,
     "SESSION_TTL_SECONDS": 7200,
     "MAX_REQUEST_BYTES": 65536,
-    "ALLOWED_ORIGINS": "https://xrayman0127-bit.github.io"
+    "ALLOWED_ORIGINS": "https://xrayman0127-bit.github.io",
+    "B2_ENDPOINT": "https://s3.us-east-005.backblazeb2.com",
+    "B2_BUCKET_NAME": "reading-friends-library-files",
+    "B2_REGION": "us-east-005"
   },
 
   // Existing production D1 databases verified in the Cloudflare dashboard.
@@ -39,7 +42,7 @@
   ],
 
   // RATE_LIMITER remains optional until its namespace is provisioned.
-  // BOOK_FILES remains unbound until a private R2 bucket is provisioned.
+  // B2 credentials are Worker secrets and must never be placed in this file.
 
   "secrets": {
     "required": [
