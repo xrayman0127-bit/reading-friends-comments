@@ -123,4 +123,85 @@ describe('Reading Friends catalogue administrator authentication', () => {
     });
     expect(await afterLogout.json()).toEqual({ authenticated: false });
   });
+  it('lets only the owner list, suspend, reactivate, and change non-owner admin roles', async () => {
+    const db = await seedOwner();
+    const now = Math.floor(Date.now() / 1000);
+    const editorHash = await hashCataloguePassword('catalog-editor-password-2026');
+    await db.prepare(
+      "INSERT INTO rf_admin_users (admin_id, username, username_normalized, password_hash, role, status, created_at, updated_at) VALUES ('editor-0001', 'CatalogEditor', 'catalogeditor', ?, 'catalog_editor', 'active', ?, ?)",
+    ).bind(editorHash, now, now).run();
+
+    const ownerLogin = await login();
+    const editorLogin = await login('CatalogEditor', 'catalog-editor-password-2026');
+    expect(editorLogin.response.status).toBe(200);
+
+    const directory = await mf!.dispatchFetch('https://staticlayer.test/api/rf/admin/admins', {
+      headers: { cookie: ownerLogin.cookie, 'x-csrf-token': ownerLogin.body.csrf! },
+    });
+    expect(directory.status).toBe(200);
+    const directoryBody = await directory.json() as { admins: Array<Record<string, unknown>> };
+    expect(directoryBody.admins).toHaveLength(2);
+    expect(directoryBody.admins.some((admin) => 'password_hash' in admin)).toBe(false);
+
+    const suspended = await mf!.dispatchFetch('https://staticlayer.test/api/rf/admin/admins/editor-0001', {
+      method: 'PATCH',
+      headers: {
+        cookie: ownerLogin.cookie,
+        'x-csrf-token': ownerLogin.body.csrf!,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({ status: 'suspended' }),
+    });
+    expect(suspended.status).toBe(200);
+    expect(await suspended.json()).toMatchObject({
+      ok: true, admin: { role: 'catalog_editor', status: 'suspended' }, sessionsRevoked: true,
+    });
+
+    const oldSession = await mf!.dispatchFetch('https://staticlayer.test/api/rf/admin/session', {
+      headers: { cookie: editorLogin.cookie },
+    });
+    expect(await oldSession.json()).toEqual({ authenticated: false });
+    const suspendedLogin = await login('CatalogEditor', 'catalog-editor-password-2026');
+    expect(suspendedLogin.response.status).toBe(401);
+
+    const reactivated = await mf!.dispatchFetch('https://staticlayer.test/api/rf/admin/admins/editor-0001', {
+      method: 'PATCH',
+      headers: {
+        cookie: ownerLogin.cookie,
+        'x-csrf-token': ownerLogin.body.csrf!,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({ role: 'catalog_admin', status: 'active' }),
+    });
+    expect(reactivated.status).toBe(200);
+    expect(await reactivated.json()).toMatchObject({
+      ok: true, admin: { role: 'catalog_admin', status: 'active' },
+    });
+    const promotedLogin = await login('CatalogEditor', 'catalog-editor-password-2026');
+    expect(promotedLogin.response.status).toBe(200);
+    expect(promotedLogin.body).toMatchObject({ admin: { role: 'catalog_admin' } });
+
+    const protectedOwner = await mf!.dispatchFetch('https://staticlayer.test/api/rf/admin/admins/owner-1', {
+      method: 'PATCH',
+      headers: {
+        cookie: ownerLogin.cookie,
+        'x-csrf-token': ownerLogin.body.csrf!,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({ status: 'suspended' }),
+    });
+    expect(protectedOwner.status).toBe(403);
+
+    const selfChange = await mf!.dispatchFetch('https://staticlayer.test/api/rf/admin/admins/owner-1', {
+      method: 'PATCH',
+      headers: {
+        cookie: ownerLogin.cookie,
+        'x-csrf-token': ownerLogin.body.csrf!,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({ role: 'catalog_editor' }),
+    });
+    expect(selfChange.status).toBe(403);
+  });
+
 });
