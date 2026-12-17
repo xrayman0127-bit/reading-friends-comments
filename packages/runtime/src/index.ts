@@ -22,6 +22,15 @@ import {
 } from './catalogue-admin-auth.ts';
 import { handleCatalogueAdminList, handleCatalogueAdminUpdate } from './catalogue-admin-management.ts';
 import {
+  handlePublicBookList,
+  handleCatalogueBookList,
+  handleCatalogueBookCreate,
+  handleCatalogueBookUpdate,
+  handleCatalogueBookSubmit,
+  handleCatalogueBookPublish,
+  handleCatalogueBookArchive,
+} from './catalogue-books.ts';
+import {
   handleAdminBulkComments,
   handleAdminDeleteComment,
   handleAdminExport,
@@ -166,6 +175,33 @@ const worker: ExportedHandler<Env> = {
     }
     if (pathname === '/api/polls/revoke' && method === 'POST') {
       return respond(handlePollRevoke(request, env));
+    }
+    // Public Reading Friends catalogue exposes published metadata only.
+    if (pathname === '/api/rf/books' && method === 'GET') {
+      return respond(handlePublicBookList(request, env));
+    }
+    // Catalogue administration: every mutation requires an independent admin session + CSRF.
+    if (pathname === '/api/rf/admin/books' && method === 'GET') {
+      return respond(handleCatalogueBookList(request, env));
+    }
+    if (pathname === '/api/rf/admin/books' && method === 'POST') {
+      return respond(handleCatalogueBookCreate(request, env));
+    }
+    const catalogueBookSubmitMatch = pathname.match(/^\/api\/rf\/admin\/books\/([^/]+)\/submit$/);
+    if (catalogueBookSubmitMatch && method === 'POST') {
+      return respond(handleCatalogueBookSubmit(request, env, catalogueBookSubmitMatch[1] as string));
+    }
+    const catalogueBookPublishMatch = pathname.match(/^\/api\/rf\/admin\/books\/([^/]+)\/publish$/);
+    if (catalogueBookPublishMatch && method === 'POST') {
+      return respond(handleCatalogueBookPublish(request, env, catalogueBookPublishMatch[1] as string));
+    }
+    const catalogueBookArchiveMatch = pathname.match(/^\/api\/rf\/admin\/books\/([^/]+)\/archive$/);
+    if (catalogueBookArchiveMatch && method === 'POST') {
+      return respond(handleCatalogueBookArchive(request, env, catalogueBookArchiveMatch[1] as string));
+    }
+    const catalogueBookMatch = pathname.match(/^\/api\/rf\/admin\/books\/([^/]+)$/);
+    if (catalogueBookMatch && method === 'PATCH') {
+      return respond(handleCatalogueBookUpdate(request, env, catalogueBookMatch[1] as string));
     }
     // Reading Friends catalogue administrators use an isolated identity/session system.
     if (pathname === '/api/rf/admin/login' && method === 'POST') {
