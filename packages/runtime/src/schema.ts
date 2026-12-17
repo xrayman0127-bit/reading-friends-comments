@@ -121,6 +121,7 @@ const SCHEMA_STATEMENTS: string[] = [
     last_login_at INTEGER
   )`,
   `CREATE INDEX IF NOT EXISTS idx_rf_admin_users_status ON rf_admin_users(status, role)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_rf_single_catalogue_owner ON rf_admin_users(role) WHERE role = 'owner'`,
   `CREATE TABLE IF NOT EXISTS rf_admin_invites (
     invite_hash TEXT PRIMARY KEY,
     role TEXT NOT NULL CHECK (role IN ('catalog_admin', 'catalog_editor')),
