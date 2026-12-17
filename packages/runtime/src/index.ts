@@ -198,7 +198,7 @@ const worker: ExportedHandler<Env> = {
     if (pathname === '/api/rf/admin/categories' && method === 'POST') {
       return respond(handleCatalogueCategoryCreate(request, env));
     }
-    const catalogueCategoryMatch = pathname.match(/^\\/api\\/rf\\/admin\\/categories\\/([^/]+)$/);
+    const catalogueCategoryMatch = pathname.match(/^\/api\/rf\/admin\/categories\/([^/]+)$/);
     if (catalogueCategoryMatch && method === 'PATCH') {
       return respond(handleCatalogueCategoryUpdate(request, env, catalogueCategoryMatch[1] as string));
     }
