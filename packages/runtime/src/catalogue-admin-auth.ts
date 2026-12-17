@@ -101,7 +101,7 @@ function sessionCookie(token: string, maxAge: number): string {
 }
 
 export async function handleCatalogueAdminLogin(request: Request, env: Env): Promise<Response> {
-  const limited = await applyRateLimit(env.RATE_LIMITER, 'rf-admin-login');
+  const limited = await applyRateLimit(request, env.RATE_LIMITER, 'admin-login');
   if (limited) return limited;
   const read = await readJsonBody(request, 4096);
   if (!read.ok || typeof read.value !== 'object' || read.value === null) return json({ error: 'invalid body' }, 400);
@@ -152,7 +152,7 @@ export async function handleCatalogueInviteCreate(request: Request, env: Env): P
   if (!result.ok) return result.response;
   if (result.auth.admin.role !== 'owner') return json({ error: 'forbidden' }, 403);
   if (!(await requireCsrf(request, result.auth))) return json({ error: 'invalid csrf token' }, 403);
-  const limited = await applyRateLimit(env.RATE_LIMITER, 'rf-admin-invite');
+  const limited = await applyRateLimit(request, env.RATE_LIMITER, 'admin-invite');
   if (limited) return limited;
 
   const read = await readJsonBody(request, 2048);
@@ -172,7 +172,7 @@ export async function handleCatalogueInviteCreate(request: Request, env: Env): P
 }
 
 export async function handleCatalogueInviteRedeem(request: Request, env: Env): Promise<Response> {
-  const limited = await applyRateLimit(env.RATE_LIMITER, 'rf-admin-invite-redeem');
+  const limited = await applyRateLimit(request, env.RATE_LIMITER, 'admin-invite-redeem');
   if (limited) return limited;
   const read = await readJsonBody(request, 4096);
   if (!read.ok || typeof read.value !== 'object' || read.value === null) return json({ error: 'invalid body' }, 400);
