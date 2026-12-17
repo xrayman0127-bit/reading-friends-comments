@@ -2,6 +2,7 @@ import type { Env } from './env.ts';
 import { json, readJsonBody } from './http.ts';
 import { applyRateLimit } from './ratelimit.ts';
 import { requireCatalogueAdmin } from './catalogue-admin-auth.ts';
+import { constantTimeEqual } from '@staticlayer/protocol';
 
 type ManagedRole = 'catalog_admin' | 'catalog_editor';
 type ManagedStatus = 'active' | 'suspended';
@@ -13,7 +14,7 @@ async function requireOwner(request: Request, env: Env) {
     return { ok: false as const, response: json({ error: 'forbidden' }, 403) };
   }
   const csrf = request.headers.get('x-csrf-token');
-  if (!csrf || csrf.length > 128 || csrf !== result.auth.csrf) {
+  if (!csrf || csrf.length > 128 || !constantTimeEqual(new TextEncoder().encode(csrf), new TextEncoder().encode(result.auth.csrf))) {
     return { ok: false as const, response: json({ error: 'invalid csrf token' }, 403) };
   }
   return { ok: true as const, auth: result.auth };
