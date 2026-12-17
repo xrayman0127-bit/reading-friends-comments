@@ -3,7 +3,6 @@ import { json } from './http.ts';
 import { requireCatalogueAdmin } from './catalogue-admin-auth.ts';
 import { constantTimeEqual, sha256, bytesToBase64Url } from '@staticlayer/protocol';
 
-type Role = 'owner' | 'catalog_admin' | 'catalog_editor';
 type FileKind = 'cover' | 'pdf';
 const LIMITS: Record<FileKind, number> = { cover: 4 * 1024 * 1024, pdf: 25 * 1024 * 1024 };
 const TYPES: Record<FileKind, string[]> = {
