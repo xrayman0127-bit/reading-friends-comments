@@ -32,6 +32,7 @@ CREATE INDEX IF NOT EXISTS idx_rf_admin_invites_expiry
 CREATE TABLE IF NOT EXISTS rf_admin_sessions (
   session_hash TEXT PRIMARY KEY,
   admin_id TEXT NOT NULL REFERENCES rf_admin_users(admin_id),
+  csrf_token TEXT NOT NULL,
   created_at INTEGER NOT NULL,
   expires_at INTEGER NOT NULL,
   revoked_at INTEGER
