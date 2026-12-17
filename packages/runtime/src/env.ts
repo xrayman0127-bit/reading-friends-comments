@@ -2,11 +2,9 @@ import type { D1Database, Fetcher, R2Bucket, RateLimit } from '@cloudflare/worke
 
 /**
  * Worker environment (bindings + vars), defined in `wrangler.jsonc`.
- *
- * EXACTLY three secrets, strictly separated roles (SECURITY_REVIEW.md §6):
- *   - ADMIN_SECRET:  timing-safe comparison during admin login.
- *   - SESSION_SECRET: signing the stateless admin session + CSRF binding.
- *   - POW_SECRET:     signing/verifying PoW challenges (HMAC-SHA256).
+ * The three existing StaticLayer secrets retain their separate purposes.
+ * RF_OWNER_BOOTSTRAP_SECRET is optional and must exist only during the
+ * operator-controlled creation of the first Reading Friends catalogue owner.
  */
 export interface Env {
   ADMIN_SECRET: string;
