@@ -58,6 +58,7 @@ import { handleStatic } from './static.ts';
 import { handleAdminCheckUpdates } from './updates.ts';
 import { ensureSchema } from './schema.ts';
 import { healthPayload } from './version.ts';
+import { handleBookFileUpload, handlePublicBookFile } from './catalogue-book-files.ts';
 
 /**
  * StaticLayer v1 — Cloudflare Worker (Phase 2).
@@ -175,6 +176,14 @@ const worker: ExportedHandler<Env> = {
     }
     if (pathname === '/api/polls/revoke' && method === 'POST') {
       return respond(handlePollRevoke(request, env));
+    }
+    const publicBookFileMatch = pathname.match(/^\\/api\\/rf\\/books\\/([^/]+)\\/(cover|pdf)$/);
+    if (publicBookFileMatch && method === 'GET') {
+      return respond(handlePublicBookFile(request, env, publicBookFileMatch[1] as string, publicBookFileMatch[2] as string));
+    }
+    const adminBookFileMatch = pathname.match(/^\\/api\\/rf\\/admin\\/books\\/([^/]+)\\/files\\/(cover|pdf)$/);
+    if (adminBookFileMatch && method === 'PUT') {
+      return respond(handleBookFileUpload(request, env, adminBookFileMatch[1] as string, adminBookFileMatch[2] as string));
     }
     // Public Reading Friends catalogue exposes published metadata only.
     if (pathname === '/api/rf/books' && method === 'GET') {
