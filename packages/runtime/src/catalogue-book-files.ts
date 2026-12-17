@@ -26,19 +26,26 @@ function b2Client(env: Env): { client: AwsClient; objectUrl: (key: string) => st
   };
 }
 
+async function signedB2Fetch(env: Env, url: string, init: RequestInit): Promise<Response> {
+  const storage = b2Client(env);
+  if (!storage) throw new Error('B2 storage is not configured');
+  const signed = await storage.client.sign(url, init);
+  return env.B2_S3 ? env.B2_S3.fetch(signed) : fetch(signed);
+}
+
 async function putPrivateObject(env: Env, key: string, bytes: ArrayBuffer, type: string, metadata: Record<string, string>): Promise<void> {
   const storage = b2Client(env);
   if (!storage) throw new Error('B2 storage is not configured');
   const headers = new Headers({ 'content-type': type, 'cache-control': 'private, no-store' });
   for (const [name, value] of Object.entries(metadata)) headers.set(`x-amz-meta-${name.toLowerCase()}`, value);
-  const response = await storage.client.fetch(storage.objectUrl(key), { method: 'PUT', headers, body: bytes });
+  const response = await signedB2Fetch(env, storage.objectUrl(key), { method: 'PUT', headers, body: bytes });
   if (!response.ok) throw new Error(`B2 upload failed: ${response.status}`);
 }
 
 async function getPrivateObject(env: Env, key: string): Promise<Response | null> {
   const storage = b2Client(env);
   if (!storage) return null;
-  const response = await storage.client.fetch(storage.objectUrl(key), { method: 'GET' });
+  const response = await signedB2Fetch(env, storage.objectUrl(key), { method: 'GET' });
   if (response.status === 404) return null;
   if (!response.ok) throw new Error(`B2 download failed: ${response.status}`);
   return response;
@@ -47,7 +54,7 @@ async function getPrivateObject(env: Env, key: string): Promise<Response | null>
 async function deletePrivateObject(env: Env, key: string): Promise<void> {
   const storage = b2Client(env);
   if (!storage) throw new Error('B2 storage is not configured');
-  const response = await storage.client.fetch(storage.objectUrl(key), { method: 'DELETE' });
+  const response = await signedB2Fetch(env, storage.objectUrl(key), { method: 'DELETE' });
   if (!response.ok && response.status !== 404) throw new Error(`B2 delete failed: ${response.status}`);
 }
 const LIMITS: Record<FileKind, number> = { cover: 4 * 1024 * 1024, pdf: 25 * 1024 * 1024 };
