@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "staticlayer",
+  "name": "reading-friends-comments",
   "main": "packages/runtime/src/index.ts",
   "compatibility_date": "2026-08-26",
   "workers_dev": false,
@@ -12,34 +12,41 @@
   },
 
   // Non-secret, tunable runtime configuration.
-  // Secrets (ADMIN_SECRET, SESSION_SECRET, POW_SECRET) are declared below and
-  // must be set via `wrangler secret put` (or `.dev.vars` for local dev).
+  // Keep production secrets in Cloudflare; never place their values here.
   "vars": {
     "POW_DIFFICULTY": 16,
     "CHALLENGE_TTL_SECONDS": 300,
     "SESSION_TTL_SECONDS": 7200,
     "MAX_REQUEST_BYTES": 65536,
-    // Comma-separated allowed origins for cross-origin API calls (CORS).
-    // Empty = same-origin only (fail-closed).
-    // Example: "https://blog.example.com,https://www.example.com"
-    "ALLOWED_ORIGINS": ""
+    "ALLOWED_ORIGINS": "https://xrayman0127-bit.github.io"
   },
 
+  // Existing production D1 databases verified in the Cloudflare dashboard.
+  // DB is the comments/catalogue database; catalogue migrations are additive.
+  // LIBRARY_DB remains a separate database and is not used for catalogue data.
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "staticlayer",
-      // Run `wrangler d1 create staticlayer` and paste the returned ID here.
-      "database_id": "REPLACE_WITH_D1_DATABASE_ID",
+      "database_name": "reading-friends-comments",
+      "database_id": "2f17823f-624d-409b-a80c-e520fe4a9e3c",
       "migrations_dir": "migrations"
+    },
+    {
+      "binding": "LIBRARY_DB",
+      "database_name": "reading-friends-library",
+      "database_id": "8c6e556a-ab42-4970-b910-dcfba02af47e"
     }
   ],
 
-  // RATE_LIMITER is optional. The runtime keeps PoW + D1 anti-replay active
-  // when no account-specific rate-limit namespace is configured.
+  // RATE_LIMITER remains optional until its namespace is provisioned.
+  // BOOK_FILES remains unbound until a private R2 bucket is provisioned.
 
-  // Exactly three secrets, strictly separated roles (see SECURITY_REVIEW.md §6).
   "secrets": {
-    "required": ["ADMIN_SECRET", "SESSION_SECRET", "POW_SECRET"]
+    "required": [
+      "ADMIN_SECRET",
+      "SESSION_SECRET",
+      "POW_SECRET",
+      "RF_OWNER_BOOTSTRAP_SECRET"
+    ]
   }
 }
