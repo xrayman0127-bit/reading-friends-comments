@@ -21,6 +21,8 @@ export interface Env {
   /** Store both values as Cloudflare Worker secrets; never in wrangler vars. */
   B2_KEY_ID?: string;
   B2_APPLICATION_KEY?: string;
+  /** Optional test transport; production uses the standard outbound fetch API. */
+  B2_S3?: Fetcher;
   /** Optional in tests/local: the Worker degrades gracefully if absent. */
   RATE_LIMITER?: RateLimit;
 
