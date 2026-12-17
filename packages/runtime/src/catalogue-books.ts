@@ -124,7 +124,7 @@ export async function handleCatalogueBookList(request: Request, env: Env): Promi
   if (status && !allowed.includes(status as BookStatus)) return json({ error: 'invalid status' }, 400);
   const query = status
     ? `SELECT book_id, slug, title, authors_json, description, language, category_id, isbn, publisher, publication_year, page_count, status, created_by, updated_by, created_at, updated_at, published_at, cover_object_key, pdf_object_key FROM rf_books WHERE status = ? ORDER BY updated_at DESC LIMIT 200`
-    : `SELECT book_id, slug, title, authors_json, description, language, category_id, isbn, publisher, publication_year, page_count, status, created_by, updated_by, created_at, updated_at, published_at FROM rf_books ORDER BY updated_at DESC LIMIT 200`;
+    : `SELECT book_id, slug, title, authors_json, description, language, category_id, isbn, publisher, publication_year, page_count, status, created_by, updated_by, created_at, updated_at, published_at, cover_object_key, pdf_object_key FROM rf_books ORDER BY updated_at DESC LIMIT 200`;
   const rows = status
     ? await env.DB.prepare(query).bind(status).all<Record<string, unknown>>()
     : await env.DB.prepare(query).all<Record<string, unknown>>();
