@@ -1,4 +1,4 @@
-import type { D1Database, Fetcher, R2Bucket, RateLimit } from '@cloudflare/workers-types';
+import type { D1Database, Fetcher, RateLimit } from '@cloudflare/workers-types';
 
 /**
  * Worker environment (bindings + vars), defined in `wrangler.jsonc`.
@@ -14,8 +14,13 @@ export interface Env {
   DB: D1Database;
   /** One-time secret; remove immediately after creating the first catalogue owner. */
   RF_OWNER_BOOTSTRAP_SECRET?: string;
-  /** Optional until the private R2 bucket is explicitly provisioned and bound. */
-  BOOK_FILES?: R2Bucket;
+  /** Private Backblaze B2 S3-compatible storage configuration. */
+  B2_ENDPOINT?: string;
+  B2_BUCKET_NAME?: string;
+  B2_REGION?: string;
+  /** Store both values as Cloudflare Worker secrets; never in wrangler vars. */
+  B2_KEY_ID?: string;
+  B2_APPLICATION_KEY?: string;
   /** Optional in tests/local: the Worker degrades gracefully if absent. */
   RATE_LIMITER?: RateLimit;
 
