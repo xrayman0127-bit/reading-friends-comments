@@ -16,7 +16,7 @@ describe('Reading Friends catalogue administrator authentication', () => {
     const now = Math.floor(Date.now() / 1000);
     const passwordHash = await hashCataloguePassword('owner-password-strong-2026');
     await db.prepare(
-      "INSERT INTO rf_admin_users (admin_id, username, username_normalized, password_hash, role, status, created_at, updated_at) VALUES ('owner-1', 'ProjectOwner', 'projectowner', ?, 'owner', 'active', ?, ?)",
+      "INSERT INTO rf_admin_users (admin_id, username, username_normalized, password_hash, role, status, created_at, updated_at) VALUES ('owner-0001', 'ProjectOwner', 'projectowner', ?, 'owner', 'active', ?, ?)",
     ).bind(passwordHash, now, now).run();
     return db;
   }
@@ -181,7 +181,7 @@ describe('Reading Friends catalogue administrator authentication', () => {
     expect(promotedLogin.response.status).toBe(200);
     expect(promotedLogin.body).toMatchObject({ admin: { role: 'catalog_admin' } });
 
-    const protectedOwner = await mf!.dispatchFetch('https://staticlayer.test/api/rf/admin/admins/owner-1', {
+    const protectedOwner = await mf!.dispatchFetch('https://staticlayer.test/api/rf/admin/admins/owner-0001', {
       method: 'PATCH',
       headers: {
         cookie: ownerLogin.cookie,
@@ -192,7 +192,7 @@ describe('Reading Friends catalogue administrator authentication', () => {
     });
     expect(protectedOwner.status).toBe(403);
 
-    const selfChange = await mf!.dispatchFetch('https://staticlayer.test/api/rf/admin/admins/owner-1', {
+    const selfChange = await mf!.dispatchFetch('https://staticlayer.test/api/rf/admin/admins/owner-0001', {
       method: 'PATCH',
       headers: {
         cookie: ownerLogin.cookie,
