@@ -21,7 +21,7 @@ interface BookInput {
 }
 
 const PUBLIC_FIELDS = `book_id, slug, title, authors_json, description, language,
-  category_id, isbn, publisher, publication_year, page_count, published_at`;
+  category_id, isbn, publisher, publication_year, page_count, published_at, cover_object_key, pdf_object_key`;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -103,6 +103,8 @@ function publicBook(row: Record<string, unknown>) {
     description: row.description, language: row.language, categoryId: row.category_id,
     isbn: row.isbn, publisher: row.publisher, publicationYear: row.publication_year,
     pageCount: row.page_count, publishedAt: row.published_at,
+    coverUrl: row.cover_object_key ? `/api/rf/books/${row.book_id}/cover` : null,
+    pdfUrl: row.pdf_object_key ? `/api/rf/books/${row.book_id}/pdf` : null,
   };
 }
 
@@ -121,7 +123,7 @@ export async function handleCatalogueBookList(request: Request, env: Env): Promi
   const allowed: BookStatus[] = ['draft', 'pending_review', 'published', 'archived'];
   if (status && !allowed.includes(status as BookStatus)) return json({ error: 'invalid status' }, 400);
   const query = status
-    ? `SELECT book_id, slug, title, authors_json, description, language, category_id, isbn, publisher, publication_year, page_count, status, created_by, updated_by, created_at, updated_at, published_at FROM rf_books WHERE status = ? ORDER BY updated_at DESC LIMIT 200`
+    ? `SELECT book_id, slug, title, authors_json, description, language, category_id, isbn, publisher, publication_year, page_count, status, created_by, updated_by, created_at, updated_at, published_at, cover_object_key, pdf_object_key FROM rf_books WHERE status = ? ORDER BY updated_at DESC LIMIT 200`
     : `SELECT book_id, slug, title, authors_json, description, language, category_id, isbn, publisher, publication_year, page_count, status, created_by, updated_by, created_at, updated_at, published_at FROM rf_books ORDER BY updated_at DESC LIMIT 200`;
   const rows = status
     ? await env.DB.prepare(query).bind(status).all<Record<string, unknown>>()
