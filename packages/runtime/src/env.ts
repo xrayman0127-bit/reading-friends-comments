@@ -1,4 +1,4 @@
-import type { D1Database, Fetcher, RateLimit } from '@cloudflare/workers-types';
+import type { D1Database, Fetcher, R2Bucket, RateLimit } from '@cloudflare/workers-types';
 
 /**
  * Worker environment (bindings + vars), defined in `wrangler.jsonc`.
@@ -14,6 +14,8 @@ export interface Env {
   POW_SECRET: string;
 
   DB: D1Database;
+  /** Optional until the private R2 bucket is explicitly provisioned and bound. */
+  BOOK_FILES?: R2Bucket;
   /** Optional in tests/local: the Worker degrades gracefully if absent. */
   RATE_LIMITER?: RateLimit;
 
