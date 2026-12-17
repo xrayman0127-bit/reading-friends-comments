@@ -45,8 +45,7 @@
     "required": [
       "ADMIN_SECRET",
       "SESSION_SECRET",
-      "POW_SECRET",
-      "RF_OWNER_BOOTSTRAP_SECRET"
+      "POW_SECRET"
     ]
   }
 }
