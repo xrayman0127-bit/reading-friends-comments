@@ -23,7 +23,7 @@ import { readSettings, settingNumber } from './settings.ts';
  * `challengeId` and `signature` are serialized as base64url WITHOUT padding.
  */
 export async function handleChallenge(request: Request, env: Env): Promise<Response> {
-  const limited = await applyRateLimit(env.RATE_LIMITER, 'challenge');
+  const limited = await applyRateLimit(request, env.RATE_LIMITER, 'comments-challenge');
   if (limited) return limited;
 
   const url = new URL(request.url);
