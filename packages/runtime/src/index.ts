@@ -14,6 +14,13 @@ import {
 } from './admin-config.ts';
 import { handleAdminLogin, handleAdminLogout, handleAdminSession } from './admin.ts';
 import {
+  handleCatalogueAdminLogin,
+  handleCatalogueAdminLogout,
+  handleCatalogueAdminSession,
+  handleCatalogueInviteCreate,
+  handleCatalogueInviteRedeem,
+} from './catalogue-admin-auth.ts';
+import {
   handleAdminBulkComments,
   handleAdminDeleteComment,
   handleAdminExport,
@@ -158,6 +165,22 @@ const worker: ExportedHandler<Env> = {
     }
     if (pathname === '/api/polls/revoke' && method === 'POST') {
       return respond(handlePollRevoke(request, env));
+    }
+    // Reading Friends catalogue administrators use an isolated identity/session system.
+    if (pathname === '/api/rf/admin/login' && method === 'POST') {
+      return respond(handleCatalogueAdminLogin(request, env));
+    }
+    if (pathname === '/api/rf/admin/session' && method === 'GET') {
+      return respond(handleCatalogueAdminSession(request, env));
+    }
+    if (pathname === '/api/rf/admin/logout' && method === 'POST') {
+      return respond(handleCatalogueAdminLogout(request, env));
+    }
+    if (pathname === '/api/rf/admin/invites' && method === 'POST') {
+      return respond(handleCatalogueInviteCreate(request, env));
+    }
+    if (pathname === '/api/rf/admin/invites/redeem' && method === 'POST') {
+      return respond(handleCatalogueInviteRedeem(request, env));
     }
     if (pathname === '/api/admin/login' && method === 'POST') {
       return respond(handleAdminLogin(request, env));
