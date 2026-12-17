@@ -14,7 +14,7 @@ function validPassword(value: unknown): value is string {
 }
 
 export async function handleCatalogueOwnerBootstrap(request: Request, env: Env): Promise<Response> {
-  const limited = await applyRateLimit(env.RATE_LIMITER, 'rf-owner-bootstrap');
+  const limited = await applyRateLimit(request, env.RATE_LIMITER, 'owner-bootstrap');
   if (limited) return limited;
 
   const configuredSecret = env.RF_OWNER_BOOTSTRAP_SECRET;
