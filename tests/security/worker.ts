@@ -160,6 +160,13 @@ export async function spawnWorker(
   if (options.reactionEscalationVotes !== undefined) bindings.REACTION_ESCALATION_VOTES = options.reactionEscalationVotes;
   if (options.reactionIntervalSeconds !== undefined) bindings.REACTION_MIN_INTERVAL_SECONDS = options.reactionIntervalSeconds;
   if (options.reactionOptions !== undefined) bindings.REACTION_OPTIONS = options.reactionOptions;
+  if (options.withBookFiles) {
+    bindings.B2_ENDPOINT = 'https://s3.us-east-005.backblazeb2.com';
+    bindings.B2_BUCKET_NAME = 'reading-friends-library-files';
+    bindings.B2_REGION = 'us-east-005';
+    bindings.B2_KEY_ID = 'test-key-id';
+    bindings.B2_APPLICATION_KEY = 'test-application-key';
+  }
 
   const converted = convertV4MiniflareOptions({
     workers: [
@@ -172,11 +179,13 @@ export async function spawnWorker(
         ...(options.withRateLimiter
           ? { ratelimits: { RATE_LIMITER: { namespace_id: '1', simple: { limit: 1000, period: 60 } } } }
           : {}),
-        ...(options.mockGithub
-          ? { serviceBindings: { GITHUB_OAUTH_SERVICE: 'github-mock' } }
+        ...((options.mockGithub || options.withBookFiles)
+          ? { serviceBindings: {
+              ...(options.mockGithub ? { GITHUB_OAUTH_SERVICE: 'github-mock' } : {}),
+              ...(options.withBookFiles ? { B2_S3: 'b2-mock' } : {}),
+            } }
           : {}),
         d1Databases: { DB: 'staticlayer-test' },
-        ...(options.withBookFiles ? { serviceBindings: { B2_S3: 'b2-mock' } } : {}),
       },
       ...(options.withBookFiles
         ? [{
