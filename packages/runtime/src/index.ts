@@ -186,7 +186,7 @@ const worker: ExportedHandler<Env> = {
     if (pathname === '/api/rf/admin/admins' && method === 'GET') {
       return respond(handleCatalogueAdminList(request, env));
     }
-    const catalogueAdminMatch = pathname.match(/^\\/api\\/rf\\/admin\\/admins\\/([^/]+)$/);
+    const catalogueAdminMatch = pathname.match(/^\/api\/rf\/admin\/admins\/([^/]+)$/);
     if (catalogueAdminMatch && method === 'PATCH') {
       return respond(handleCatalogueAdminUpdate(request, env, catalogueAdminMatch[1] as string));
     }
