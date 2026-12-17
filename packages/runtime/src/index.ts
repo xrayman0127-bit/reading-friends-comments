@@ -59,6 +59,7 @@ import { handleAdminCheckUpdates } from './updates.ts';
 import { ensureSchema } from './schema.ts';
 import { healthPayload } from './version.ts';
 import { handleBookFileUpload, handlePublicBookFile } from './catalogue-book-files.ts';
+import { handlePublicCategoryList, handleCatalogueCategoryList, handleCatalogueCategoryCreate, handleCatalogueCategoryUpdate } from './catalogue-categories.ts';
 
 /**
  * StaticLayer v1 — Cloudflare Worker (Phase 2).
@@ -186,6 +187,20 @@ const worker: ExportedHandler<Env> = {
         pathParts[4] === 'books' && pathParts[6] === 'files' &&
         (pathParts[7] === 'cover' || pathParts[7] === 'pdf') && method === 'PUT') {
       return respond(handleBookFileUpload(request, env, pathParts[5] as string, pathParts[7] as string));
+    }
+    // Public and administrator book categories.
+    if (pathname === '/api/rf/categories' && method === 'GET') {
+      return respond(handlePublicCategoryList(request, env));
+    }
+    if (pathname === '/api/rf/admin/categories' && method === 'GET') {
+      return respond(handleCatalogueCategoryList(request, env));
+    }
+    if (pathname === '/api/rf/admin/categories' && method === 'POST') {
+      return respond(handleCatalogueCategoryCreate(request, env));
+    }
+    const catalogueCategoryMatch = pathname.match(/^\\/api\\/rf\\/admin\\/categories\\/([^/]+)$/);
+    if (catalogueCategoryMatch && method === 'PATCH') {
+      return respond(handleCatalogueCategoryUpdate(request, env, catalogueCategoryMatch[1] as string));
     }
     // Public Reading Friends catalogue exposes published metadata only.
     if (pathname === '/api/rf/books' && method === 'GET') {
