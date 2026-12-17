@@ -81,7 +81,7 @@ describe('Reading Friends private book files', () => {
     expect(forbidden.status).toBe(403);
   });
 
-  it('fails closed when private R2 storage is not configured', async () => {
+  it('fails closed when private B2 storage is not configured', async () => {
     mf = await spawnWorker();
     const db = await mf.getD1Database('DB');
     const now = Math.floor(Date.now() / 1000);
