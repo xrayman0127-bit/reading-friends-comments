@@ -108,6 +108,16 @@ describe('Reading Friends book catalogue API', () => {
     expect(archive.status).toBe(403);
   });
 
+  it('allows authenticated read-only catalogue listing without a CSRF token', async () => {
+    await setup();
+    const editor = await login('BookEditor', 'editor-password-strong-2026');
+    const response = await mf!.dispatchFetch('https://staticlayer.test/api/rf/admin/books', {
+      method: 'GET', headers: { cookie: editor.cookie },
+    });
+    expect(response.status).toBe(200);
+    expect((await response.json()).books).toHaveLength(0);
+  });
+
   it('requires CSRF and rejects malformed metadata and duplicate slugs', async () => {
     await setup();
     const editor = await login('BookEditor', 'editor-password-strong-2026');
