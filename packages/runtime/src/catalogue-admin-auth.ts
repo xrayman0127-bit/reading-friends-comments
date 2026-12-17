@@ -73,7 +73,7 @@ export async function requireCatalogueAdmin(request: Request, env: Env): Promise
   const tokenHash = await digest(token);
   const now = Math.floor(Date.now() / 1000);
   const row = await env.DB.prepare(
-    `SELECT s.csrf_hash, a.admin_id, a.username, a.role, a.status
+    `SELECT s.csrf_token, a.admin_id, a.username, a.role, a.status
      FROM rf_admin_sessions s JOIN rf_admin_users a ON a.admin_id = s.admin_id
      WHERE s.session_hash = ? AND s.revoked_at IS NULL AND s.expires_at > ?`,
   ).bind(tokenHash, now).first<AdminRow & { csrf_hash: string }>();
@@ -82,7 +82,7 @@ export async function requireCatalogueAdmin(request: Request, env: Env): Promise
     ok: true,
     auth: {
       admin: { admin_id: row.admin_id, username: row.username, role: row.role, status: row.status },
-      csrf: row.csrf_hash,
+      csrf: row.csrf_token,
     },
   };
 }
@@ -91,8 +91,8 @@ async function requireCsrf(request: Request, auth: CatalogueAdminAuth): Promise<
   const value = request.headers.get('x-csrf-token');
   if (!value || value.length > 128) return false;
   return constantTimeEqual(
-    await sha256(encoder.encode(value)),
-    base64UrlToBytes(auth.csrf),
+    encoder.encode(value),
+    encoder.encode(auth.csrf),
   );
 }
 
@@ -121,10 +121,9 @@ export async function handleCatalogueAdminLogin(request: Request, env: Env): Pro
   const csrf = bytesToBase64Url(randomBytes(32));
   const now = Math.floor(Date.now() / 1000);
   const tokenHash = await digest(token);
-  const csrfHash = bytesToBase64Url(await sha256(encoder.encode(csrf)));
   await env.DB.batch([
-    env.DB.prepare('INSERT INTO rf_admin_sessions (session_hash, admin_id, csrf_hash, created_at, expires_at) VALUES (?, ?, ?, ?, ?)')
-      .bind(tokenHash, row.admin_id, csrfHash, now, now + SESSION_TTL),
+    env.DB.prepare('INSERT INTO rf_admin_sessions (session_hash, admin_id, csrf_token, created_at, expires_at) VALUES (?, ?, ?, ?, ?)')
+      .bind(tokenHash, row.admin_id, csrf, now, now + SESSION_TTL),
     env.DB.prepare('UPDATE rf_admin_users SET last_login_at = ?, updated_at = ? WHERE admin_id = ?')
       .bind(now, now, row.admin_id),
   ]);
@@ -136,10 +135,7 @@ export async function handleCatalogueAdminLogin(request: Request, env: Env): Pro
 export async function handleCatalogueAdminSession(request: Request, env: Env): Promise<Response> {
   const result = await requireCatalogueAdmin(request, env);
   if (!result.ok) return json({ authenticated: false }, 200);
-  const csrfHash = result.auth.csrf;
-  // The raw CSRF value is not stored; return a new one only by rotating the hash.
-  // This endpoint therefore reports identity only; the login response carries the CSRF token.
-  return json({ authenticated: true, admin: { username: result.auth.admin.username, role: result.auth.admin.role }, csrfRequired: true, csrfHash });
+  return json({ authenticated: true, admin: { username: result.auth.admin.username, role: result.auth.admin.role }, csrf: result.auth.csrf });
 }
 
 export async function handleCatalogueAdminLogout(request: Request, env: Env): Promise<Response> {
@@ -197,18 +193,23 @@ export async function handleCatalogueInviteRedeem(request: Request, env: Env): P
   const username = body.username;
   const passwordHash = await hashCataloguePassword(body.password);
   const usernameNormalized = username.toLowerCase();
-  const statements = [
-    env.DB.prepare(
-      "INSERT INTO rf_admin_users (admin_id, username, username_normalized, password_hash, role, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'active', ?, ?)",
-    ).bind(adminId, username, usernameNormalized, passwordHash, invite.role, now, now),
-    env.DB.prepare('UPDATE rf_admin_invites SET redeemed_at = ? WHERE invite_hash = ? AND redeemed_at IS NULL AND revoked_at IS NULL AND expires_at > ?')
-      .bind(now, inviteHash, now),
-  ];
+  // Claim the invite first. Only the request that changes redeemed_at from
+  // NULL receives a role; concurrent redemption attempts cannot both succeed.
+  const claimed = await env.DB.prepare(
+    'UPDATE rf_admin_invites SET redeemed_at = ? WHERE invite_hash = ? AND redeemed_at IS NULL AND revoked_at IS NULL AND expires_at > ? RETURNING role',
+  ).bind(now, inviteHash, now).first<{ role: 'catalog_admin' | 'catalog_editor' }>();
+  if (!claimed) return json({ error: 'invitation already used' }, 409);
+
+  const adminId = crypto.randomUUID();
+  const username = body.username;
+  const passwordHash = await hashCataloguePassword(body.password);
+  const usernameNormalized = username.toLowerCase();
   try {
-    const outcomes = await env.DB.batch(statements);
-    if (outcomes[1]?.meta.changes !== 1) return json({ error: 'invitation already used' }, 409);
+    await env.DB.prepare(
+      "INSERT INTO rf_admin_users (admin_id, username, username_normalized, password_hash, role, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'active', ?, ?)",
+    ).bind(adminId, username, usernameNormalized, passwordHash, claimed.role, now, now).run();
   } catch {
-    return json({ error: 'username unavailable or invitation already used' }, 409);
+    return json({ error: 'username unavailable; invitation has been consumed, request a new one' }, 409);
   }
   await env.DB.prepare(
     "INSERT INTO rf_admin_audit (event_id, actor_admin_id, action, target_type, target_id, outcome, created_at) VALUES (?, ?, 'invite.redeem', 'admin_user', ?, 'success', ?)",
