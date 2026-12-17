@@ -1,6 +1,6 @@
 # migrations/
 
-D1 SQL migrations for StaticLayer (001–011).
+D1 SQL migrations for StaticLayer and the Reading Friends catalogue (001–013).
 
 | Migration | Purpose |
 | --- | --- |
