@@ -60,6 +60,7 @@ import { ensureSchema } from './schema.ts';
 import { healthPayload } from './version.ts';
 import { handleBookFileUpload, handlePublicBookFile } from './catalogue-book-files.ts';
 import { handlePublicCategoryList, handleCatalogueCategoryList, handleCatalogueCategoryCreate, handleCatalogueCategoryUpdate } from './catalogue-categories.ts';
+import { handleCatalogueOwnerBootstrap } from './catalogue-owner-bootstrap.ts';
 
 /**
  * StaticLayer v1 — Cloudflare Worker (Phase 2).
@@ -228,6 +229,9 @@ const worker: ExportedHandler<Env> = {
     const catalogueBookMatch = pathname.match(/^\/api\/rf\/admin\/books\/([^/]+)$/);
     if (catalogueBookMatch && method === 'PATCH') {
       return respond(handleCatalogueBookUpdate(request, env, catalogueBookMatch[1] as string));
+    }
+    if (pathname === '/api/rf/admin/bootstrap-owner' && method === 'POST') {
+      return respond(handleCatalogueOwnerBootstrap(request, env));
     }
     // Reading Friends catalogue administrators use an isolated identity/session system.
     if (pathname === '/api/rf/admin/login' && method === 'POST') {
