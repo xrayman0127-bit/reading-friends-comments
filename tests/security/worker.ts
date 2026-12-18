@@ -89,6 +89,30 @@ export default {
 // v4, loading a bundled file through `scriptPath` fails with an opaque workerd
 // "internal error", while inline `script:` works (verified 2026-08-26,
 // scripts/mf-debug.mjs).
+
+// In-memory S3-compatible test endpoint. Requests arrive already SigV4-signed.
+const B2_MOCK_SCRIPT = `
+const objects = new Map();
+export default {
+  async fetch(request) {
+    const key = new URL(request.url).pathname;
+    if (request.method === 'PUT') {
+      objects.set(key, { body: await request.arrayBuffer(), type: request.headers.get('content-type') || 'application/octet-stream' });
+      return new Response(null, { status: 200 });
+    }
+    if (request.method === 'GET') {
+      const object = objects.get(key);
+      if (!object) return new Response('Not Found', { status: 404 });
+      return new Response(object.body, { status: 200, headers: { 'content-type': object.type, 'content-length': String(object.body.byteLength) } });
+    }
+    if (request.method === 'DELETE') {
+      objects.delete(key);
+      return new Response(null, { status: 204 });
+    }
+    return new Response('Method Not Allowed', { status: 405 });
+  }
+}`;
+
 let bundlePromise: Promise<string> | undefined;
 
 function getBundleText(): Promise<string> {
@@ -136,6 +160,13 @@ export async function spawnWorker(
   if (options.reactionEscalationVotes !== undefined) bindings.REACTION_ESCALATION_VOTES = options.reactionEscalationVotes;
   if (options.reactionIntervalSeconds !== undefined) bindings.REACTION_MIN_INTERVAL_SECONDS = options.reactionIntervalSeconds;
   if (options.reactionOptions !== undefined) bindings.REACTION_OPTIONS = options.reactionOptions;
+  if (options.withBookFiles) {
+    bindings.B2_ENDPOINT = 'https://s3.us-east-005.backblazeb2.com';
+    bindings.B2_BUCKET_NAME = 'reading-friends-library-files';
+    bindings.B2_REGION = 'us-east-005';
+    bindings.B2_KEY_ID = 'test-key-id';
+    bindings.B2_APPLICATION_KEY = 'test-application-key';
+  }
 
   const converted = convertV4MiniflareOptions({
     workers: [
@@ -148,12 +179,22 @@ export async function spawnWorker(
         ...(options.withRateLimiter
           ? { ratelimits: { RATE_LIMITER: { namespace_id: '1', simple: { limit: 1000, period: 60 } } } }
           : {}),
-        ...(options.mockGithub
-          ? { serviceBindings: { GITHUB_OAUTH_SERVICE: 'github-mock' } }
+        ...((options.mockGithub || options.withBookFiles)
+          ? { serviceBindings: {
+              ...(options.mockGithub ? { GITHUB_OAUTH_SERVICE: 'github-mock' } : {}),
+              ...(options.withBookFiles ? { B2_S3: 'b2-mock' } : {}),
+            } }
           : {}),
         d1Databases: { DB: 'staticlayer-test' },
-        ...(options.withBookFiles ? { r2Buckets: { BOOK_FILES: 'reading-friends-private-books-test' } } : {}),
       },
+      ...(options.withBookFiles
+        ? [{
+            name: 'b2-mock',
+            modules: true,
+            script: B2_MOCK_SCRIPT,
+            compatibilityDate: '2026-08-26',
+          }]
+        : []),
       ...(options.mockGithub
         ? [
             {

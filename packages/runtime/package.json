@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@staticlayer/protocol": "0.1.0"
+    "@staticlayer/protocol": "0.1.0",
+    "aws4fetch": "1.0.20"
   }
 }
