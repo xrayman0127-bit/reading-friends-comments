@@ -3,7 +3,7 @@
   "name": "reading-friends-comments",
   "main": "packages/runtime/src/index.ts",
   "compatibility_date": "2026-08-26",
-  "workers_dev": false,
+  "workers_dev": true,
 
   // Daily maintenance at 03:00 UTC: purges used_challenges older than 24h
   // (packages/runtime/src/retention.ts).
