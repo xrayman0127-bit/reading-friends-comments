@@ -69,6 +69,7 @@ describe('widget attribute aliases', () => {
     const host = dom.window.document.getElementById('host')!;
     expect(host.classList.contains('sl-root')).toBe(true);
     expect(host.querySelector('.sl-form')).not.toBeNull();
+    expect(host.querySelector('.sl-nick-input')).not.toBeNull();
   });
 
   it('defaults article id to location.pathname when omitted', async () => {
