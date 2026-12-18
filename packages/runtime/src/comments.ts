@@ -266,7 +266,10 @@ export async function handleSubmitComment(request: Request, env: Env): Promise<R
   let results: D1Result[];
   try {
     results = await env.DB.batch([consume, insertComment]);
-  } catch {
+  } catch (error) {
+    // Keep the public response generic, but expose the underlying D1 failure
+    // in Worker logs so operators can diagnose schema/constraint/storage issues.
+    console.error('[StaticLayer] comment storage batch failed', error);
     // Whole transaction rolled back => challenge NOT consumed.
     return json({ error: 'storage error' }, 500);
   }

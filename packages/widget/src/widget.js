@@ -217,7 +217,7 @@
       author: 'Autore'
     },
     ar: Object.assign({}, {
-      title:'التعليقات', bodyPlaceholder:'اكتب تعليقًا…', post:'نشر التعليق',
+      title:'التعليقات', nickPlaceholder:'الاسم (اختياري)', bodyPlaceholder:'اكتب تعليقًا…', post:'نشر التعليق',
       hint:'نص عادي · الرموز التعبيرية مرحّب بها · حماية من الرسائل المزعجة',
       empty:'لا توجد تعليقات بعد — كن أول من يعلّق. 💬', anonymous:'قارئ',
       loadingComments:'جارٍ تحميل التعليقات…', commentsLoadError:'تعذّر تحميل التعليقات. يمكنك كتابة تعليق رغم ذلك.',
@@ -535,7 +535,7 @@
       }
     }
 
-    var heading = null, count = null, list = null, bodyInput = null;
+    var heading = null, count = null, list = null, bodyInput = null, nicknameInput = null;
     var submitBtn = null, status = null, form = null;
     var reactBar = null, reactStatus = null;
     var reactBtns = {}, reactBusy = false;
@@ -591,6 +591,11 @@
       heading.appendChild(sortSelect);
       list = el('ul', 'sl-list');
 
+      nicknameInput = el('input', 'sl-nick-input');
+      nicknameInput.type = 'text';
+      nicknameInput.maxLength = 80;
+      nicknameInput.autocomplete = 'nickname';
+      nicknameInput.placeholder = t('nickPlaceholder');
       bodyInput = el('textarea');
       bodyInput.maxLength = 3000;
       bodyInput.rows = 3;
@@ -604,7 +609,7 @@
       var row = el('div', 'sl-form-row');
       row.append(hint, submitBtn);
       var hpInput = makeHoneypot('website');
-      form.append(bodyInput, hpInput, row);
+      form.append(nicknameInput, bodyInput, hpInput, row);
 
       // "Start the conversation" card: unifies the empty message with the form.
       var startCard = el('div', 'sl-start sl-start-empty');
@@ -1035,7 +1040,7 @@
 
     function submitComment(event) {
       event.preventDefault();
-      var nickname = '';
+      var nickname = nicknameInput.value.trim();
       var body = bodyInput.value.trim();
       if (!body) { setStatus(t('emptyComment'), 'err'); return; }
       submitBtn.disabled = true;
