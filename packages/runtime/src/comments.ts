@@ -269,7 +269,26 @@ export async function handleSubmitComment(request: Request, env: Env): Promise<R
   } catch (error) {
     // Keep the public response generic, but expose the underlying D1 failure
     // in Worker logs so operators can diagnose schema/constraint/storage issues.
-    console.error('[StaticLayer] comment storage batch failed', error);
+    // Emit the underlying D1 message as structured fields. Cloudflare's
+    // invocation log may show only the stack when an Error object is logged.
+    const storageError = error instanceof Error
+      ? {
+          name: error.name,
+          message: error.message,
+          cause: error.cause instanceof Error
+            ? { name: error.cause.name, message: error.cause.message }
+            : error.cause == null
+              ? undefined
+              : String(error.cause),
+        }
+      : error !== null && typeof error === 'object'
+        ? {
+            name: 'name' in error ? String(error.name) : 'UnknownError',
+            message: 'message' in error ? String(error.message) : String(error),
+            cause: 'cause' in error && error.cause != null ? String(error.cause) : undefined,
+          }
+        : { name: 'UnknownError', message: String(error) };
+    console.error('[StaticLayer] comment storage batch failed', storageError);
     // Whole transaction rolled back => challenge NOT consumed.
     return json({ error: 'storage error' }, 500);
   }
