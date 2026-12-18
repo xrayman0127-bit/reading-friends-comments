@@ -9,7 +9,7 @@
     "apps/*"
   ],
   "engines": {
-    "node": ">=20.0.0"
+    "node": ">=22.0.0"
   },
   "scripts": {
     "build": "npm run build --workspace @staticlayer/protocol && npm run build --workspace @staticlayer/widget && node scripts/sync-static.mjs && npm run build --workspace @staticlayer/cli && npm run build --workspace @staticlayer/installer && npm run build --workspace @staticlayer/installer-worker",
@@ -28,7 +28,8 @@
     "dev:installer:worker": "npm run build:installer-worker && npx wrangler dev -c apps/installer-worker/wrangler.jsonc --local --port 8789",
     "build:site": "npm run build --workspace @staticlayer/protocol && node apps/site/build.mjs",
     "dev:site": "node apps/site/build.mjs --watch",
-    "check:size": "node scripts/check-bundle-size.mjs"
+    "check:size": "node scripts/check-bundle-size.mjs",
+    "preview": "npx --yes wrangler@4.135.0 preview"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20260826.1",
