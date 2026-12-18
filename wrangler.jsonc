@@ -44,6 +44,34 @@
   // RATE_LIMITER remains optional until its namespace is provisioned.
   // B2 credentials are Worker secrets and must never be placed in this file.
 
+  // Isolated settings used only by Worker Previews. Keep every data binding
+  // pointed at preview resources; never reuse the production D1 or B2 bucket.
+  "previews": {
+    "vars": {
+      "POW_DIFFICULTY": 16,
+      "CHALLENGE_TTL_SECONDS": 300,
+      "SESSION_TTL_SECONDS": 7200,
+      "MAX_REQUEST_BYTES": 65536,
+      "ALLOWED_ORIGINS": "https://xrayman0127-bit.github.io",
+      "B2_ENDPOINT": "https://s3.us-east-005.backblazeb2.com",
+      "B2_BUCKET_NAME": "reading-friends-library-files-preview",
+      "B2_REGION": "us-east-005"
+    },
+    "d1_databases": [
+      {
+        "binding": "DB",
+        "database_name": "reading-friends-comments-preview",
+        "database_id": "bcb217bd-d9f5-46b0-a6cd-526506d9e2e8",
+        "migrations_dir": "migrations"
+      },
+      {
+        "binding": "LIBRARY_DB",
+        "database_name": "reading-friends-library-preview",
+        "database_id": "fb67a7c6-ae58-4b1f-b8a2-f0e68495d80d"
+      }
+    ]
+  }
+
   "secrets": {
     "required": [
       "ADMIN_SECRET",
