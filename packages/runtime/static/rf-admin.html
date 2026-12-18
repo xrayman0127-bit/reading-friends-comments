@@ -45,7 +45,7 @@ button{border:0;border-radius:999px;padding:10px 16px;background:var(--accent);c
 </div>
 <div class="field"><label for="book-description">وصف الكتاب</label><textarea id="book-description" maxlength="12000"></textarea></div>
 <div class="grid"><div class="field"><label for="cover-file">غلاف الكتاب (JPEG/PNG/WebP — حتى 4MB)</label><input id="cover-file" type="file" accept="image/jpeg,image/png,image/webp"></div><div class="field"><label for="pdf-file">ملف PDF (حتى 25MB)</label><input id="pdf-file" type="file" accept="application/pdf"></div></div>
-<p class="hint">الملفات تُرسل إلى مخزن خاص ولا تُكشف روابط التخزين المباشرة. يلزم تجهيز R2 قبل تفعيل الرفع في الخدمة.</p>
+<p class="hint">الملفات تُرسل إلى مخزن Backblaze B2 خاص ولا تُكشف روابط التخزين المباشرة. لا تُرفع الملفات إلا بعد نجاح تسجيل الدخول بصلاحيات إدارة المكتبة.</p>
 <div class="row"><button type="submit" id="save-book">حفظ المسودة</button><button type="button" class="secondary" id="cancel-edit">إلغاء</button></div></form></div>
 <div id="panel-categories" class="hidden">
 <div class="section-head"><h3>تصنيفات المكتبة</h3><button id="refresh-categories" class="secondary">تحديث القائمة</button></div>
