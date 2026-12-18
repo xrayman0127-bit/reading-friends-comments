@@ -60,7 +60,7 @@ function saveBook(ev) {
     });
   }).catch(function(e){
     if(metadataSaved){
-      status('app-status','تم حفظ بيانات الكتاب، لكن تعذر رفع أحد الملفات: '+e.message+'؛ لا تُنشئ الكتاب مرة أخرى. يمكنك تعديل المسودة وإعادة رفع الملف بعد إعداد مخزن R2.','error');
+      status('app-status','تم حفظ بيانات الكتاب، لكن تعذر رفع أحد الملفات: '+e.message+'؛ لا تُنشئ الكتاب مرة أخرى. يمكنك تعديل المسودة وإعادة رفع الملف بعد التحقق من إعداد مخزن Backblaze B2.','error');
     } else {
       status('app-status','تعذر حفظ بيانات الكتاب: '+e.message,'error');
     }
