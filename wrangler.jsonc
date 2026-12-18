@@ -31,7 +31,7 @@
     {
       "binding": "DB",
       "database_name": "reading-friends-comments",
-      "database_id": "2f17823f-624d-409b-a80c-e520fe4a9e3c",
+      "database_id": "67353d2c-f440-45a0-8a0d-403fd78afc20",
       "migrations_dir": "migrations"
     },
     {
