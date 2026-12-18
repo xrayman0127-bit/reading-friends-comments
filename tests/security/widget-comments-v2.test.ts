@@ -259,7 +259,7 @@ describe('widget comments v2 — like and report', () => {
 
 
 describe('widget comments — anonymous Arabic composer', () => {
-  it('hides the nickname field, labels anonymous comments as قارئ, and submits an empty nickname', async () => {
+  it('shows an optional nickname field, labels empty names as قارئ, and submits an empty nickname', async () => {
     const comments: MockComment[] = [
       { id: 'c1', nickname: '', body: 'مرحبًا', created_at: 100, parent_id: null, is_owner: 0, pinned: false, votes: 0, voted: false },
     ];
@@ -269,7 +269,7 @@ describe('widget comments — anonymous Arabic composer', () => {
     );
     await flushAsync();
     const host = dom.window.document.getElementById('host')!;
-    expect(host.querySelector('.sl-nick-input')).toBeNull();
+    expect((host.querySelector('.sl-nick-input') as HTMLInputElement)?.placeholder).toBe('الاسم (اختياري)');
     expect(host.querySelector('.sl-nick')?.textContent).toBe('قارئ');
     expect(host.querySelector('.sl-body-input')?.getAttribute('placeholder')).toBe('اكتب تعليقًا…');
     const form = host.querySelector('form.sl-form')!;
