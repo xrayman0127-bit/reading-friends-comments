@@ -7,7 +7,7 @@ This is a one-time, operator-controlled action. It is not part of public signup 
 - The bootstrap route is unavailable unless the Worker secret `RF_OWNER_BOOTSTRAP_SECRET` is configured.
 - The secret must contain at least 32 characters and is compared in constant time.
 - The request creates only the first `owner`; a partial unique D1 index independently prevents a second owner.
-- Owner credentials are submitted over HTTPS and stored as PBKDF2-HMAC-SHA256 hashes (310,000 iterations). The password is never returned.
+- Owner credentials are submitted over HTTPS and stored as PBKDF2-HMAC-SHA256 hashes (100,000 iterations (the Cloudflare Workers WebCrypto maximum)). The password is never returned.
 - The endpoint does not create a session. The new owner must sign in through the normal admin login.
 - Remove the bootstrap secret immediately after successful creation. The endpoint then becomes unavailable.
 - Do not put the secret in source control, browser code, query strings, issue comments, or chat.

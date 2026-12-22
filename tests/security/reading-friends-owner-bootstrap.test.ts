@@ -32,7 +32,7 @@ describe('Reading Friends one-time catalogue owner bootstrap', () => {
     const rows = await db.prepare("SELECT admin_id, username, role, status, password_hash FROM rf_admin_users").all<Record<string, string>>();
     expect(rows.results).toHaveLength(1);
     expect(rows.results[0]).toMatchObject({ username: 'ProjectOwner', role: 'owner', status: 'active' });
-    expect(rows.results[0]?.password_hash).toMatch(/^pbkdf2-sha256\$310000\$/);
+    expect(rows.results[0]?.password_hash).toMatch(/^pbkdf2-sha256\$100000\$/);
 
     const audit = await db.prepare(
       "SELECT action, target_type, target_id, outcome FROM rf_admin_audit WHERE action = 'owner.bootstrap'",
