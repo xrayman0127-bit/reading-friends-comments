@@ -84,7 +84,7 @@ export async function handleCatalogueOwnerBootstrap(request: Request, env: Env):
           (admin_id, username, username_normalized, password_hash, role, status, created_at, updated_at)
          SELECT ?, ?, ?, ?, 'owner', 'active', ?, ?
          WHERE NOT EXISTS (SELECT 1 FROM rf_admin_users WHERE role = 'owner')
-         RETURNING admin_id`,
+`,
       ).bind(adminId, value.username, value.username.toLowerCase(), passwordHash, now, now),
       env.DB.prepare(
         `INSERT INTO rf_admin_audit
