@@ -51,4 +51,5 @@ update all three of:
 3. `SCHEMA_VERSION` in `packages/runtime/src/version.ts`.
 
 The schema-bootstrap integration test verifies that a completely empty D1
-database receives all required tables, additive columns, and indexes.
+database receives all required tables, additive columns, and indexes, and
+that legacy comments tables are repaired without losing existing rows.

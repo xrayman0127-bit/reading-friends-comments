@@ -1,7 +1,7 @@
 import type { Env } from './env.ts';
 
 /**
- * Idempotent D1 schema bootstrap (migrations 001..011).
+ * Idempotent D1 schema bootstrap (migrations 001..013).
  *
  * The installers create the D1 database and bind it as `DB`, but they cannot
  * run `wrangler d1 migrations apply` on the customer's account — so the
@@ -207,6 +207,7 @@ export async function ensureSchema(env: Env): Promise<void> {
     'ALTER TABLE comments ADD COLUMN parent_id TEXT',
     'ALTER TABLE comments ADD COLUMN is_owner INTEGER NOT NULL DEFAULT 0',
     'ALTER TABLE comments ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0',
+    "ALTER TABLE comments ADD COLUMN challenge_id TEXT NOT NULL DEFAULT ''",
   ];
   for (const sql of additiveMigrations) {
     try {

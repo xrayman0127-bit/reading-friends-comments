@@ -45,6 +45,7 @@ describe('D1 schema bootstrap (installer gap)', () => {
 
     const columns = await db.prepare('PRAGMA table_info(comments)').all<{ name: string }>();
     const columnNames = columns.results.map((column) => column.name);
+    expect(columnNames).toContain('challenge_id');
     expect(columnNames).toContain('parent_id');
     expect(columnNames).toContain('is_owner');
     expect(columnNames).toContain('pinned');
@@ -62,6 +63,25 @@ describe('D1 schema bootstrap (installer gap)', () => {
     expect(res.headers.get('content-type')).toContain('application/json');
     const body = (await res.json()) as { schemaVersion: number };
     expect(body.schemaVersion).toBe(13);
+  });
+
+  it('repairs a legacy comments table that lacks challenge_id', async () => {
+    mf = await spawnWorker({ skipMigrations: true });
+    const db = await mf.getD1Database('DB');
+    await db.exec("CREATE TABLE comments (id TEXT PRIMARY KEY, article_path TEXT NOT NULL, nickname TEXT NOT NULL DEFAULT '', body TEXT NOT NULL, status TEXT NOT NULL, created_at INTEGER NOT NULL, moderated_at INTEGER, parent_id TEXT, is_owner INTEGER NOT NULL DEFAULT 0, pinned INTEGER NOT NULL DEFAULT 0) WITHOUT ROWID");
+    await db.prepare(
+      "INSERT INTO comments (id, article_path, nickname, body, status, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+    ).bind('legacy-1', '/legacy/', 'reader', 'old comment', 'approved', 100).run();
+
+    const res = await mf.dispatchFetch('https://staticlayer.test/api/admin/comments?status=pending');
+    expect(res.status).toBe(401);
+
+    const columns = await db.prepare('PRAGMA table_info(comments)').all<{ name: string }>();
+    expect(columns.results.map((column) => column.name)).toContain('challenge_id');
+
+    const legacy = await db.prepare('SELECT id, challenge_id FROM comments WHERE id = ?')
+      .bind('legacy-1').first<{ id: string; challenge_id: string }>();
+    expect(legacy).toEqual({ id: 'legacy-1', challenge_id: '' });
   });
 
   it('bootstrap is idempotent across repeated calls', async () => {
