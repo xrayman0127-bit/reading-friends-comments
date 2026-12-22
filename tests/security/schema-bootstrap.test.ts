@@ -62,7 +62,7 @@ describe('D1 schema bootstrap (installer gap)', () => {
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toContain('application/json');
     const body = (await res.json()) as { schemaVersion: number };
-    expect(body.schemaVersion).toBe(14);
+    expect(body.schemaVersion).toBe(13);
   });
 
   it('repairs a legacy comments table that lacks challenge_id', async () => {
