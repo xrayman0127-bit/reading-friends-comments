@@ -68,20 +68,7 @@ describe('D1 schema bootstrap (installer gap)', () => {
   it('repairs a legacy comments table that lacks challenge_id', async () => {
     mf = await spawnWorker({ skipMigrations: true });
     const db = await mf.getD1Database('DB');
-    await db.exec(`
-      CREATE TABLE comments (
-        id TEXT PRIMARY KEY,
-        article_path TEXT NOT NULL,
-        nickname TEXT NOT NULL DEFAULT '',
-        body TEXT NOT NULL,
-        status TEXT NOT NULL,
-        created_at INTEGER NOT NULL,
-        moderated_at INTEGER,
-        parent_id TEXT,
-        is_owner INTEGER NOT NULL DEFAULT 0,
-        pinned INTEGER NOT NULL DEFAULT 0
-      ) WITHOUT ROWID
-    `);
+    await db.exec("CREATE TABLE comments (id TEXT PRIMARY KEY, article_path TEXT NOT NULL, nickname TEXT NOT NULL DEFAULT '', body TEXT NOT NULL, status TEXT NOT NULL, created_at INTEGER NOT NULL, moderated_at INTEGER, parent_id TEXT, is_owner INTEGER NOT NULL DEFAULT 0, pinned INTEGER NOT NULL DEFAULT 0) WITHOUT ROWID");
     await db.prepare(
       "INSERT INTO comments (id, article_path, nickname, body, status, created_at) VALUES (?, ?, ?, ?, ?, ?)",
     ).bind('legacy-1', '/legacy/', 'reader', 'old comment', 'approved', 100).run();
