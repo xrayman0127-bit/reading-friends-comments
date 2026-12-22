@@ -1,6 +1,6 @@
 # migrations/
 
-D1 SQL migrations for StaticLayer and the Reading Friends catalogue (001–014).
+D1 SQL migrations for StaticLayer and the Reading Friends catalogue (001–013).
 
 | Migration | Purpose |
 | --- | --- |
@@ -17,7 +17,6 @@ D1 SQL migrations for StaticLayer and the Reading Friends catalogue (001–014).
 | `011_votes.sql` | Anonymous comment votes |
 | `012_reading_friends_catalogue_admin.sql` | Isolated book catalogue, admin accounts, invitations, sessions, and audit log |
 | `013_single_catalogue_owner.sql` | Database-enforced single owner account |
-| `014_comment_challenge_id.sql` | Restore the challenge_id column on legacy comments tables |
 
 ## Fresh installer deployments
 
@@ -25,7 +24,7 @@ The Web Installer creates the D1 database and deploys the Worker. It does not
 have a D1 SQL execution/migrations API step. Before any database-backed API
 route is served, the Worker runs the idempotent schema bootstrap in
 `packages/runtime/src/schema.ts`. That bootstrap mirrors the schema in these
-14 migration files. The health endpoint reports `SCHEMA_VERSION = 14`.
+13 migration files. The health endpoint reports `SCHEMA_VERSION = 13`.
 
 Do not run the raw `ALTER TABLE` migration files against a database that has
 already been bootstrapped by the Worker: Wrangler's `d1_migrations` ledger is
