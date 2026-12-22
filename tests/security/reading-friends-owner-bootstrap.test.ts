@@ -29,7 +29,7 @@ describe('Reading Friends one-time catalogue owner bootstrap', () => {
     expect(response.headers.get('set-cookie')).toBeNull();
 
     const db = await mf!.getD1Database('DB');
-    const rows = await db.prepare("SELECT username, role, status, password_hash FROM rf_admin_users").all<Record<string, string>>();
+    const rows = await db.prepare("SELECT admin_id, username, role, status, password_hash FROM rf_admin_users").all<Record<string, string>>();
     expect(rows.results).toHaveLength(1);
     expect(rows.results[0]).toMatchObject({ username: 'ProjectOwner', role: 'owner', status: 'active' });
     expect(rows.results[0]?.password_hash).toMatch(/^pbkdf2-sha256\$310000\$/);
