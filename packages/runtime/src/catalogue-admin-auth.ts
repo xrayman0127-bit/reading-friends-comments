@@ -13,7 +13,8 @@ import { applyRateLimit } from './ratelimit.ts';
 const COOKIE = '__Host-RFAdminSession';
 const SESSION_TTL = 2 * 60 * 60;
 const INVITE_TTL = 48 * 60 * 60;
-const PBKDF2_ITERATIONS = 310_000;
+// Cloudflare Workers WebCrypto currently caps PBKDF2 at 100,000 iterations.
+const PBKDF2_ITERATIONS = 100_000;
 const encoder = new TextEncoder();
 
 type Role = 'owner' | 'catalog_admin' | 'catalog_editor';
