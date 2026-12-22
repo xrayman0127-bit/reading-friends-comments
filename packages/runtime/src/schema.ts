@@ -1,7 +1,7 @@
 import type { Env } from './env.ts';
 
 /**
- * Idempotent D1 schema bootstrap (migrations 001..011).
+ * Idempotent D1 schema bootstrap (migrations 001..014).
  *
  * The installers create the D1 database and bind it as `DB`, but they cannot
  * run `wrangler d1 migrations apply` on the customer's account — so the
@@ -9,7 +9,7 @@ import type { Env } from './env.ts';
  * API call. Every statement is `IF NOT EXISTS`, so concurrent isolates and
  * re-deploys are safe; after the first run the batch is skipped entirely.
  *
- * Migrations 007/008/009 use `ALTER TABLE ... ADD COLUMN`, which has no
+ * Migrations 007/008/009/014 use `ALTER TABLE ... ADD COLUMN`, which has no
  * `IF NOT EXISTS` form in SQLite — they run separately and ignore only
  * duplicate-column errors on databases that already have the columns.
  */
@@ -207,6 +207,7 @@ export async function ensureSchema(env: Env): Promise<void> {
     'ALTER TABLE comments ADD COLUMN parent_id TEXT',
     'ALTER TABLE comments ADD COLUMN is_owner INTEGER NOT NULL DEFAULT 0',
     'ALTER TABLE comments ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0',
+    "ALTER TABLE comments ADD COLUMN challenge_id TEXT NOT NULL DEFAULT ''",
   ];
   for (const sql of additiveMigrations) {
     try {
